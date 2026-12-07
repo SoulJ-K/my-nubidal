@@ -1,0 +1,371 @@
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+body { user-select: none; -webkit-user-select: none; }
+main { position: relative; width: 180px; height: 200px; }
+html[data-stage=baby] main { width: 420px; height: 300px; }
+.shadow {
+  position: absolute; left: 43px; top: 161px; width: 94px; height: 16px;
+  border-radius: 50%; background: radial-gradient(ellipse, #42372438, transparent 70%);
+  pointer-events: none;
+}
+#egg {
+  appearance: none; position: absolute; left: 38px; top: 28px;
+  width: 104px; height: 140px; border: 0; padding: 0;
+  border-radius: 50% 50% 47% 47% / 62% 62% 38% 38%;
+  background: transparent; cursor: grab; touch-action: none; pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.shell {
+  display: block; position: relative; width: 80%; height: 80%; margin-left: 10%; margin-top: 28px; border-radius: inherit;
+  background: radial-gradient(ellipse at 34% 22%, #ffffff93 0%, transparent 37%),
+    radial-gradient(ellipse at 50% 60%, #405284 0%, #263354 100%);
+  border: 2px solid #b8a4dc;
+  box-shadow: inset -8px -9px 14px #08122566, 0 0 24px #b6b1ff;
+  transform-origin: 50% 90%; pointer-events: auto;
+}
+#egg:not(.baby-idle) .shell::before { content: ''; position: absolute; inset: 13% 19% 14%;
+  border: 2px solid #f3d58b; border-radius: 49%; opacity: .85;
+  clip-path: polygon(0 0,100% 0,100% 25%,0 25%,0 66%,100% 66%,100% 100%,0 100%); }
+#egg:not(.baby-idle) .shell::after { content: '✦'; position: absolute; top: 30%; left: 37%;
+  color: #f3d58b; font: 20px/1 system-ui, sans-serif; text-shadow: 0 0 11px #b6b1ff; }
+#egg.pressed { cursor: grabbing; }
+#egg.pressed .shell { filter: brightness(1.035); }
+#egg.reacting .shell { animation: wiggle 480ms ease-out; }
+#egg:focus-visible .shell { outline: 2px solid #f3d58b; outline-offset: 5px; }
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  24% { transform: rotate(-7deg); }
+  52% { transform: rotate(6deg); }
+  76% { transform: rotate(-3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #egg.reacting .shell { animation: acknowledge 240ms ease-out; }
+  @keyframes acknowledge { 50% { filter: brightness(1.08); } }
+}
+
+#egg.stroking { cursor: pointer; }
+#egg.stroking .shell { filter: brightness(1.12); }
+#egg.soothed .shell { animation: soothe 480ms ease-out; }
+@keyframes soothe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035, .975); filter: brightness(1.08); }
+}
+#save-status { position: absolute; bottom: 0; margin: 0 4px; font: 12px/1.3 sans-serif; color: #423724; background: #fffdf5; border-radius: 4px; }
+#save-status:empty { display: none; }
+#wifi-notice {
+  position: absolute; z-index: 3; margin: 0; padding: 5px 9px;
+  color: #283448; background: #f6f4ed; border: 1px solid #527c71; border-radius: 9px;
+  font: 12px/1.35 system-ui, sans-serif; width: max-content; max-width: calc(100% - 16px);
+  pointer-events: none;
+}
+#wifi-notice:empty { display: none; }
+#wifi-notice::after {
+  content: ''; position: absolute; left: calc(var(--wifi-tail) - 3px); bottom: -4px;
+  width: 6px; height: 6px; background: inherit; border: inherit;
+  border-top: 0; border-left: 0; transform: rotate(45deg);
+}
+#wifi-notice[data-below]::after { top: -4px; bottom: auto; transform: rotate(225deg); }
+@media (prefers-reduced-motion: no-preference) {
+  #egg.baby-idle[data-wifi-notice] .shell { rotate: -9deg; transition: rotate .24s ease-out; }
+}
+#egg.baby-idle { top: 72px; height: 92px; border-radius: 48% 48% 42% 42%; }
+#egg.baby-idle { left: 36px; top: 152px; transform: translate(calc(var(--baby-x, 0px) + var(--social-x, 0px)), var(--baby-y, 0px)); transition: transform 1.2s ease-in-out; z-index: 2; }
+#egg:not([data-stage]):not(:disabled):not([data-life]),
+html[data-stage=baby] #egg:not([data-life]) { visibility: hidden; }
+#egg.baby-idle .shell { background: var(--birth-fill, #bed8ce); border: 3px solid var(--birth-line, #527c71); box-shadow: none; }
+/* The painted body is 64x56, centred on the bottom of the unchanged 104x92 box; eyes keep their 6x9 size. */
+#egg.baby-idle .shell { width: 64px; height: 56px; margin: 36px 0 0 20px; }
+#egg.baby-idle .shell::before { content: ''; position: absolute; width: 6px; height: 9px; border-radius: 50%; background: #283448; top: 18px; left: 21px; box-shadow: 18px 0 #283448; }
+#egg.baby-idle .shell::after { content: none; }
+#pet-name { position: absolute; bottom: 0; left: 4px; right: 4px; margin: 0; color: #283448; background: #f6f4ed; border-radius: 8px; text-align: center; font: 14px/1.5 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pet-name:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #egg.soothed .shell { animation: acknowledge 240ms ease-out; }
+}
+
+#food { position: absolute; left: 350px; top: 178px; width: 44px; height: 44px; padding: 10px; border: 0; background: transparent; cursor: grab; touch-action: none; z-index: 3; }
+#food[hidden] { display: none; }
+#food span { display: block; width: 24px; height: 24px; background: #ead8ac; border: 2px solid #735f38; border-radius: 6px; pointer-events: none; transform: scale(var(--food-bite, 1)); transform-origin: left center; transition: transform .25s ease-out; }
+#food:active { cursor: grabbing; }
+#food:focus-visible { outline: 2px solid #527c71; border-radius: 8px; }
+#food:disabled { cursor: default; pointer-events: none; }
+html[data-stage=baby] .shadow { left: 52px; top: 244px; width: 72px; height: 12px; transform: translate(var(--baby-x, 0px), var(--baby-y, 0px)); transition: transform 1.2s ease-in-out; }
+#egg.baby-idle[data-life=approaching], html[data-stage=baby] .shadow[data-approaching=true] { transition-duration: var(--approach-ms, 8000ms); }
+#egg[data-life=sleeping] .shell { transform: scale(1.06, .85); transform-origin: bottom; }
+#egg[data-life=sleeping] .shell::before { height: 3px; top: 23px; border-radius: 0; }
+#egg[data-life=drowsy] .shell { animation: baby-nod 3s ease-in-out infinite; }
+#egg[data-life=eating] .shell { animation: baby-chew .55s ease-in-out infinite alternate; }
+#sleep-symbol { position: absolute; left: 83px; top: 18px; color: #527c71; font: 700 14px/1 system-ui, sans-serif; pointer-events: none; user-select: none; animation: sleep-glow 2.6s ease-in-out infinite alternate; }
+#sleep-symbol[hidden] { display: none; }
+#save-status { bottom: 24px; z-index: 3; pointer-events: none; }
+@keyframes baby-nod { 50% { transform: scaleY(.95) rotate(2deg); } }
+@keyframes sleep-glow { to { opacity: .55; } }
+@keyframes baby-chew { to { transform: scale(1.025, .97); } }
+@media (prefers-reduced-motion: reduce) {
+  #egg.baby-idle, html[data-stage=baby] .shadow, #food span { transition: none; }
+  #sleep-symbol, #egg[data-life] .shell, #egg[data-life=eating] .shell::after { animation: none; }
+
+}
+
+/* Temporary shape-only expression; body needs retain their own rendering. */
+#egg[data-life=resting][data-social=away] .shell, #egg[data-life=drowsy][data-social=away] .shell { animation: none; transform: rotate(8deg); }
+#egg[data-life=resting][data-social=chase] { transition-duration: .7s; }
+#egg[data-life=resting][data-social=bounce] .shell { animation: baby-joy 700ms ease-in-out 2; }
+#egg[data-life=resting][data-social=tilt] .shell { transform: rotate(-6deg); }
+#emotion-orb { position: absolute; left: 76px; top: 40px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #735f38; background: #f6f4ed; pointer-events: none; }
+#emotion-orb[hidden] { display: none; }
+#emotion-orb[data-expression=joy] { background: #ffe083; }
+#emotion-orb[data-play=true] { left: 126px; top: 146px; animation: orb-roll 1.5s ease-in-out infinite alternate; }
+@keyframes baby-joy { 50% { transform: translateY(-5px); } }
+@keyframes orb-roll { to { transform: translateX(-24px) rotate(-100deg); } }
+/* A short acknowledgement, with a quieter late/night expression. */
+#egg[data-life=resting][data-reunion=true][data-day-period=day] .shell { animation: baby-joy 700ms ease-in-out 2; }
+#egg[data-reunion=true]:not([data-day-period=day]) .shell::before { height: 5px; }
+@media (prefers-reduced-motion: reduce) {
+  #egg[data-life=resting][data-reunion=true][data-day-period=day] .shell { animation: none; }
+  #egg[data-life=resting][data-social] .shell, #emotion-orb[data-play=true] { animation: none; }
+  #egg[data-life=resting][data-social=chase] { transition: none; }
+}
+
+/* Attach labels and the orb to the same moving body without adding hit targets. */
+#egg #pet-name { bottom: auto; top: min(100px, calc(279px - var(--body-y, 152px))); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 120px; padding: 0 8px; pointer-events: none; }
+#egg #emotion-orb { left: 40px; top: max(-32px, calc(4px - var(--body-y, 152px))); }
+#egg #emotion-orb[data-play=true] { left: 90px; top: 74px; }
+
+/* v0.2: body urgency and orb refusal carry independent meanings. */
+#egg.baby-idle .shell { scale: var(--attention-scale, 1); transform-origin: center bottom;
+  transition: scale .25s ease, background-color .25s ease, border-color .25s ease, translate .4s ease-out; }
+#egg.baby-idle[data-attention="1"] .shell { background-color: #deb9b0; border-color: #966c68; }
+#egg.baby-idle[data-attention="2"] .shell { background-color: #ed493c; border-color: #9e2723; }
+#egg.baby-idle[data-attention-act=bottom] .shell { animation: none; }
+#egg.baby-idle[data-attention-act=cursor] .shell::before { translate: -3px 0; }
+#egg.baby-idle[data-attention-act]:not([data-attention-act=""]) { transition: none; }
+#emotion-orb[data-expression=refusal] { background: #da6d69; border-color: #873c40; }
+#emotion-orb[data-expression=refusal]::after { content: ''; position: absolute; left: 4px; right: 4px; top: 8px; height: 2px; background: #fff2e8; }
+#emotion-orb[data-expression=curiosity] { background: #bbdce7; }
+#emotion-orb[data-expression=discomfort] { background: #e8b078; }
+#egg #emotion-orb { left: clamp(calc(4px - var(--body-x, 36px)), 40px, calc(394px - var(--body-x, 36px)));
+  top: clamp(calc(4px - var(--body-y, 152px)), -32px, calc(274px - var(--body-y, 152px))); }
+#egg #emotion-orb[data-play=true] { left: clamp(calc(28px - var(--body-x, 36px)), 90px, calc(394px - var(--body-x, 36px)));
+  top: clamp(calc(4px - var(--body-y, 152px)), 74px, calc(274px - var(--body-y, 152px))); }
+#egg #pet-name { left: clamp(calc(64px - var(--body-x, 36px)), 52px, calc(356px - var(--body-x, 36px)));
+  top: clamp(calc(4px - var(--body-y, 152px)), 100px, calc(274px - var(--body-y, 152px))); }
+#sleep-symbol { left: clamp(calc(4px - var(--body-x, 36px)), 83px, calc(394px - var(--body-x, 36px))); top: max(18px, calc(4px - var(--body-y, 152px))); }
+@media (prefers-reduced-motion: reduce) {
+  #egg.baby-idle .shell, #egg.baby-idle[data-attention-act] .shell { animation: none; transition: none; }
+}
+
+#egg.baby-idle[data-meal-deferred=true] .shell { animation: meal-deferred .55s ease-in-out 2; }
+@keyframes meal-deferred { 25% { rotate: -5deg; } 75% { rotate: 5deg; } }
+@media (prefers-reduced-motion: reduce) { #egg.baby-idle[data-meal-deferred=true] .shell { animation: none; } }
+
+#egg.baby-idle[data-dragging=true], #egg.baby-idle.pressed { transition: none; }
+#egg.baby-idle[data-attention-act=cursor][data-direction=right] .shell::before { translate: 3px 0; }
+
+/* The orb rests still and rolls once (1s) when its expression changes; an endless idle roll kept the window repainting. */
+#emotion-orb[data-roll=a]:not([data-play=true]) { animation: orb-shift-a 1s ease-in-out; }
+#emotion-orb[data-roll=b]:not([data-play=true]) { animation: orb-shift-b 1s ease-in-out; }
+@keyframes orb-shift-a { 50% { transform: translateX(-6px) rotate(-28deg); } }
+@keyframes orb-shift-b { 50% { transform: translateX(-6px) rotate(-28deg); } }
+@media (prefers-reduced-motion: reduce) { #emotion-orb[data-roll]:not([data-play=true]) { animation: none; } }
+/* D-089: a brief look up at the suggestion card and one gold glint of the orb. */
+#egg.baby-idle:is([data-proposal=true], [data-morning]) .shell::before { translate: 0 -3px; transition: translate .25s ease-out; }
+#egg[data-glint-repeat] { --guidance-glint: orb-glint-repeat; }
+#egg:is([data-proposal=true], [data-morning]) #emotion-orb { animation: var(--guidance-glint, orb-glint) 1.2s ease-in-out; }
+@keyframes orb-glint { 40% { box-shadow: 0 0 0 3px #f3d58b99, 0 0 12px #f3d58b; } }
+@keyframes orb-glint-repeat { 40% { box-shadow: 0 0 0 3px #f3d58b99, 0 0 12px #f3d58b; } }
+@media (prefers-reduced-motion: reduce) {
+  #egg.baby-idle:is([data-proposal=true], [data-morning]) .shell::before { translate: none; transition: none; }
+  #egg:is([data-proposal=true], [data-morning]) #emotion-orb { animation: none; }
+}
+/* D-089 (4): the child's asks — a short lean or a rolled orb, never a walk across the screen. Reduced motion keeps the pose only. */
+#egg.baby-idle[data-ask=touch] .shell { translate: 6px -4px; }
+#egg.baby-idle[data-ask=touch][data-direction=left] .shell { translate: -6px -4px; }
+#egg.baby-idle[data-ask=touch] .shell::before { translate: 0 -2px; }
+#egg.baby-idle[data-ask=food][data-food-side=right] .shell { translate: 8px 0; }
+#egg.baby-idle[data-ask=food][data-food-side=left] .shell { translate: -8px 0; }
+#egg.baby-idle[data-ask=food][data-direction=left] .shell::before { translate: -2px 0; }
+#egg.baby-idle[data-ask=food][data-direction=right] .shell::before { translate: 2px 0; }
+/* 놀아 달라기 takes the orb out (D-092: a child's orb comes out only for play and suggestions) and rolls it toward the user. */
+#egg[data-ask=play] #emotion-orb { animation: ask-roll-right 1.4s ease-in-out infinite alternate; }
+#egg[data-ask=play][data-direction=left] #emotion-orb { animation-name: ask-roll-left; }
+@keyframes ask-roll-right { to { transform: translateX(12px) rotate(110deg); } }
+@keyframes ask-roll-left { to { transform: translateX(-12px) rotate(-110deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #egg[data-ask=play] #emotion-orb { animation: none; }
+}
+
+/* D-092: the child draws its face in SVG on the same body: the baby's eyes, one fixed tuft, feelings by eye shape. */
+.child-face { display: none; position: absolute; left: 0; top: -14px; overflow: visible; pointer-events: none; }
+#egg.baby-idle:is([data-growth=child], [data-growth=adult]) .child-face { display: block; }
+#egg.baby-idle:is([data-growth=child], [data-growth=adult]) .shell::before { content: none; }
+.child-face .tuft { fill: none; stroke: var(--birth-line, #527c71); stroke-width: 2.6; stroke-linecap: round; transition: stroke .25s ease; }
+#egg.baby-idle[data-attention="1"] .child-face .tuft { stroke: #966c68; }
+#egg.baby-idle[data-attention="2"] .child-face .tuft { stroke: #9e2723; }
+.child-eyes > g { display: none; fill: #283448; stroke: #283448; stroke-linecap: round; }
+.child-eyes path { fill: none; stroke-width: 2.4; }
+.child-eyes ellipse, .child-eyes .lid-eye { stroke: none; }
+.child-eyes .lid-eye { fill: #283448; }
+.child-eyes .glint { fill: #fff; stroke: none; }
+.child-eyes .face-refusal path:not(.lid-eye) { stroke-width: 1.8; }
+.child-eyes .face-sleep path { stroke-width: 3; stroke-linecap: butt; }
+#egg[data-face=quiet] .face-quiet, #egg[data-face=joy] .face-joy, #egg[data-face=curiosity] .face-curiosity,
+#egg[data-face=discomfort] .face-discomfort, #egg[data-face=refusal] .face-refusal, #egg[data-face=sleep] .face-sleep { display: inline; }
+#egg[data-reunion=true]:not([data-day-period=day]) .face-quiet ellipse { ry: 2.5px; }
+.child-eyes { transition: translate .25s ease-out; }
+html[data-child-snooze] main > :not(#snooze-body) { visibility: hidden; }
+#snooze-body {
+  --snooze-fill: #db574d; --snooze-line: #983633;
+  position: absolute; width: 64px; height: 56px; margin: 0;
+  border: 3px solid var(--snooze-line); border-radius: 48% 48% 42% 42%;
+  background: var(--snooze-fill); box-shadow: none;
+  transform: scale(var(--snooze-scale)); transform-origin: top left; pointer-events: none;
+}
+#snooze-body .child-face, #snooze-body .face-quiet { display: block; }
+#snooze-body .adult-tuft { display: none; }
+#snooze-body .tuft { stroke: var(--snooze-line); }
+/* The original eye pair is centred at SVG x=33, four pixels right of the shell centre. */
+#snooze-body .child-eyes { transform: translateX(-4px); }
+#egg.baby-idle:is([data-proposal=true], [data-morning]) .child-eyes { translate: 0 -3px; }
+#egg.baby-idle[data-attention-act=cursor] .child-eyes { translate: -3px 0; }
+#egg.baby-idle[data-attention-act=cursor][data-direction=right] .child-eyes { translate: 3px 0; }
+#egg[data-sprout=true] .tuft { transform-box: fill-box; transform-origin: 0 100%; animation: tuft-sprout .9s ease-out both; }
+@keyframes tuft-sprout { 0% { scale: .1; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
+/* The orb is put away at rest and taken out only for play and suggestions; it no longer carries the feeling's colour. */
+#egg:is([data-growth=child], [data-growth=adult]) #emotion-orb { background: #f6f4ed; border-color: #735f38; opacity: 0; scale: .6; transition: opacity .25s ease, scale .25s ease; }
+#egg:is([data-growth=child], [data-growth=adult]) #emotion-orb::after { content: none; }
+#egg:is([data-growth=child], [data-growth=adult]) #emotion-orb[data-play=true], #egg:is([data-growth=child], [data-growth=adult]):is([data-proposal=true], [data-morning]) #emotion-orb { opacity: 1; scale: 1; }
+#egg:is([data-growth=child], [data-growth=adult]) #pet-name { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .child-eyes, .child-face .tuft, #egg:is([data-growth=child], [data-growth=adult]) #emotion-orb { transition: none; }
+  #egg[data-sprout=true] .tuft { animation: none; }
+}
+/* D-089 (4) on the D-092 child: the asks move the drawn eyes, and 놀아 달라기 takes the put-away orb out. */
+#egg.baby-idle:is([data-growth=child], [data-growth=adult])[data-ask=touch] .child-eyes { translate: 0 -2px; }
+#egg.baby-idle:is([data-growth=child], [data-growth=adult])[data-ask=food][data-direction=left] .child-eyes { translate: -2px 0; }
+#egg.baby-idle:is([data-growth=child], [data-growth=adult])[data-ask=food][data-direction=right] .child-eyes { translate: 2px 0; }
+#egg:is([data-growth=child], [data-growth=adult])[data-ask=play] #emotion-orb { opacity: 1; scale: 1; }
+
+/* D-089 (2) growth. Omen (still a baby, D-092): a stretch up and a gold star in the orb, a few times a day. */
+#egg.baby-idle[data-omen=true] .shell { animation: growth-stretch 1.2s ease-in-out 1; }
+@keyframes growth-stretch { 40% { scale: .95 1.09; } 70% { scale: 1.02 .98; } }
+#egg[data-omen=true] #emotion-orb::before { content: '✦'; position: absolute; inset: 0; display: grid; place-items: center;
+  color: #d9a93a; font: 12px/1 system-ui, sans-serif; animation: growth-star 2.4s ease-in-out 1 both; }
+@keyframes growth-star { 0%, 100% { opacity: 0; scale: .4; } 30%, 70% { opacity: 1; scale: 1; } }
+/* The scene in place (~7s): curl (the orb already sits beside the feet) → gold light → the light clears (child, tuft
+   sprouts) → looks up, nods. */
+#egg.baby-idle[data-growth-scene] .shell { transition: scale .6s ease-in-out, translate .5s ease-out, box-shadow .5s ease, filter .5s ease; }
+/* 웅크림·금빛: the orb comes up to its side (left of the feet 14px away, right 18px), and goes as the light clears. */
+#egg.baby-idle[data-growth-scene] #emotion-orb { transition: translate .6s ease-in-out, opacity .25s ease, scale .25s ease; }
+#egg.baby-idle:is([data-growth-scene=curl], [data-growth-scene=glow]) #emotion-orb[data-side=left] { translate: 10px 0; }
+#egg.baby-idle:is([data-growth-scene=curl], [data-growth-scene=glow]) #emotion-orb[data-side=right] { translate: -12px 0; }
+#egg.baby-idle[data-growth-scene=curl] .shell, #egg.baby-idle[data-growth-scene=glow] .shell { scale: 1.06 .86; }
+#egg.baby-idle[data-growth-scene=glow] .shell { box-shadow: 0 0 0 4px #f3d58b99, 0 0 24px 8px #f3d58b; filter: brightness(1.12); }
+#egg[data-growth-scene=glow] #emotion-orb { background: #f3d58b; border-color: #b8913b; box-shadow: 0 0 14px #f3d58b; }
+#egg.baby-idle[data-growth-scene=met] .child-eyes { translate: 0 -3px; }
+#egg.baby-idle[data-growth-scene=met] .shell { translate: 6px 0; animation: growth-nod 1s ease-in-out .9s 1; transform-origin: center bottom; }
+#egg.baby-idle[data-growth-scene=met][data-direction=left] .shell { translate: -6px 0; }
+@keyframes growth-nod { 35% { rotate: 7deg; } 70% { rotate: -2deg; } }
+/* The first card after the scene: looked up at with the orb out (D-092), like a suggestion. */
+#egg.baby-idle[data-growth-card=intro] .child-eyes { translate: 0 -3px; }
+#egg:is([data-growth=child], [data-growth=adult])[data-growth-card=intro] #emotion-orb { opacity: 1; scale: 1; animation: orb-glint 1.2s ease-in-out; }
+#growth-card { position: absolute; z-index: 5; width: 240px; padding: 12px; border: 1px solid #a8bfb1; border-radius: 18px;
+  background: #fafbf5; box-shadow: 0 3px 8px #203b2820; font: 12px/1.5 system-ui, sans-serif; color: #263a31; }
+#growth-card[hidden] { display: none; }
+#growth-card p { margin: 0 0 8px; }
+#growth-card .growth-actions { display: flex; gap: 6px; }
+#growth-card button { flex: 1; white-space: nowrap; min-height: 32px; padding: 4px 8px; border: 1px solid #3d6b56; border-radius: 12px;
+  background: #3d6b56; color: #fff; font: 600 12px/1.3 system-ui, sans-serif; }
+#growth-card button.secondary { border-color: #d5dfd4; background: #f0f4eb; color: #345a4b; }
+#growth-card button[hidden] { display: none; }
+/* The intro is longer: one wide row with the button beside the text keeps the card short enough to clear the pet. */
+#growth-card[data-card=intro] { display: flex; align-items: center; gap: 10px; width: 400px; }
+#growth-card[data-card=intro] > :first-child { flex: 1; min-width: 0; }
+#growth-card[data-card=intro] p { margin: 0; }
+#growth-card[data-card=intro] .growth-actions { flex: none; }
+@media (prefers-reduced-motion: reduce) {
+  #egg.baby-idle[data-omen=true] .shell, #egg.baby-idle[data-growth-scene=met] .shell, #egg[data-omen=true] #emotion-orb::before,
+  #egg[data-growth-card=intro] #emotion-orb { animation: none; }
+  #egg.baby-idle[data-growth-scene] .shell, #egg.baby-idle[data-growth-scene] #emotion-orb { transition: none; }
+}
+
+#egg .adult-tuft { display: none; }
+#egg[data-growth=adult] .adult-tuft { display: block; }
+#growth-status { position: absolute; bottom: 4px; left: 6px; z-index: 5; margin: 0; padding: 5px 8px;
+  max-width: calc(100% - 12px); border-radius: 8px; background: #fffdf5; color: #423724; font: 13px/1.4 sans-serif; pointer-events: none; }
+#growth-status:empty { display: none; }
+#growth-card:is([data-card=adult-invite], [data-card=adult-confirm], [data-card=adult-grown]) button,
+#growth-card[data-card=preparation] button { min-height: 44px; }
+#growth-card button:focus-visible { outline: 2px solid #254f79; outline-offset: 2px; }
+#growth-card[data-card=preparation] { width: 400px; padding: 7px 10px; }
+#growth-card[data-card=preparation] p { margin-bottom: 2px; }
+#growth-card[data-card=preparation] .growth-actions { align-items: center; }
+#growth-preparation-date { margin-right: auto; white-space: nowrap; font-weight: 600; }
+#growth-preparation-date[hidden] { display: none; }
+#growth-preparation:not([hidden]) { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 0 8px; margin: 0 0 3px; line-height: 1.35; }
+#growth-preparation dd { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#growth-card:is([data-card=adult-invite], [data-card=adult-confirm], [data-card=adult-grown]) p { word-break: keep-all; }
+#growth-card[data-card=adult-grown] { display: flex; align-items: center; gap: 10px; width: 340px; }
+#growth-card[data-card=adult-grown] p { margin: 0; }
+#growth-card[data-card=adult-grown] .growth-actions { flex: 0 0 58px; }
+
+@property --entrance-yaw {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #egg.baby-idle[data-entrance=true][data-life] .shell {
+    --entrance-duration: 1960ms;
+    --entrance-turn: scaleX(calc(.87 + .13 * abs(cos(var(--entrance-yaw))))) rotate(calc(3deg * sin(var(--entrance-yaw))));
+    transform-origin: center bottom;
+    animation: pet-entrance-body var(--entrance-duration) linear both;
+  }
+  #egg.baby-idle[data-entrance=true] .child-face > .child-eyes {
+    visibility: hidden;
+  }
+  #egg.baby-idle[data-entrance=true] .entrance-eye {
+    /* Project each eye independently around the same angle as the body. */
+    --angle: calc(var(--entrance-yaw) + var(--rest-angle));
+    --facing: cos(var(--angle));
+    --eye-shift: calc(23px * sin(var(--angle)) - var(--rest-x));
+    transform: translateX(var(--eye-shift)) scaleX(clamp(.35, calc(var(--facing) / cos(23.04deg)), 1));
+    transform-origin: var(--eye-center) center;
+    opacity: clamp(0, calc(var(--facing) * 4), 1);
+  }
+  .entrance-eye.left { --rest-angle: -23.04deg; --rest-x: -9px; --eye-center: 24px; }
+  .entrance-eye.right { --rest-angle: 23.04deg; --rest-x: 9px; --eye-center: 42px; }
+  .entrance-eye .child-eyes { translate: none; transition: none; }
+  .entrance-eye.left .child-eyes { clip-path: inset(-2px 50% -2px -2px) fill-box; }
+  .entrance-eye.right .child-eyes { clip-path: inset(-2px -2px -2px 50%) fill-box; }
+  #egg.baby-idle[data-entrance=true] .shell::before {
+    opacity: clamp(0, calc(3 * cos(var(--entrance-yaw))), 1);
+    transform: translateX(calc(13px * sin(var(--entrance-yaw))));
+  }
+  #egg.baby-idle[data-entrance=true] .tuft {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: pet-entrance-tuft var(--entrance-duration) ease-out both;
+  }
+}
+@keyframes pet-entrance-body {
+  0% { transform: translateY(0) scale(1.06, .87); --entrance-yaw: 0deg; animation-timing-function: ease-out; }
+  15% { transform: translateY(calc(-1 * var(--entrance-height))) scale(.96, 1.05); animation-timing-function: ease-in; }
+  30% { transform: translateY(0) scale(1.09, .91); animation-timing-function: ease-out; }
+  38% { transform: translateY(calc(-.38 * var(--entrance-height))) scale(.99, 1.02); animation-timing-function: ease-in; }
+  46% { transform: translateY(0) scale(1.04, .96); }
+  51% { transform: var(--entrance-turn); --entrance-yaw: -12deg; animation-timing-function: cubic-bezier(.36, .14, .66, .91); }
+  87%, 100% { transform: var(--entrance-turn); --entrance-yaw: 360deg; }
+}
+@keyframes pet-entrance-tuft {
+  0%, 47%, 100% { transform: translateX(0) rotate(0deg); }
+  53% { transform: translateX(-2px) rotate(6deg); }
+  65% { transform: translateX(4px) rotate(-4deg); }
+  78% { transform: translateX(-4px) rotate(-9deg); }
+  87% { transform: translateX(0) rotate(-11deg); }
+  93% { transform: translateX(0) rotate(5deg); }
+  97% { transform: translateX(0) rotate(-2deg); }
+}

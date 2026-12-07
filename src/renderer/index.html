@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>누비달 · 별빛 알</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="hatch-sequence.css">
+    <script src="NamePrompt.js" defer></script>
+    <script src="HatchSequence.js" defer></script>
+    <script src="hatch-inline.js" defer></script>
+    <link rel="stylesheet" href="wake-motion.css">
+    <script src="wake-motion.js" defer></script>
+    <script src="pet.js" defer></script>
+  </head>
+  <body>
+    <main aria-label="누비달 별빛 알">
+      <div class="shadow" aria-hidden="true"></div>
+      <button id="egg" title="클릭: 반응 · 드래그: 이동 · 잠깐 누른 뒤 좌우 문지르기: 쓰다듬기" aria-label="별빛 알. 클릭하면 반응하고, 드래그하면 이동합니다. 잠깐 누른 뒤 밝아지면 좌우로 문지르면 쓰다듬습니다.">
+        <span class="shell" aria-hidden="true">
+          <svg class="child-face" viewBox="0 -14 58 64" width="58" height="64" focusable="false">
+            <path class="tuft" d="M29 -1C28 -8 35 -12 37 -7C38 -4 34.5 -3.5 34.5 -6.2"/>
+            <path class="tuft adult-tuft" d="M28 -1C26 -5 23 -6 21 -4"/>
+            <g class="child-eyes">
+              <g class="face-quiet"><ellipse cx="24" cy="22.5" rx="3" ry="4.5"/><ellipse cx="42" cy="22.5" rx="3" ry="4.5"/></g>
+              <g class="face-joy"><path d="M20.5 24Q24 17.5 27.5 24M38.5 24Q42 17.5 45.5 24"/></g>
+              <g class="face-curiosity"><ellipse cx="24" cy="22.5" rx="3.8" ry="5.4"/><ellipse cx="42" cy="22.5" rx="3.8" ry="5.4"/><circle class="glint" cx="25.2" cy="20.6" r="1.2"/><circle class="glint" cx="43.2" cy="20.6" r="1.2"/></g>
+              <g class="face-discomfort"><path d="M20.5 20.5L27.5 24.5M45.5 20.5L38.5 24.5"/></g>
+              <g class="face-refusal"><path class="lid-eye" d="M23.5 22.5A3 4.5 0 0 0 29.5 22.5ZM41.5 22.5A3 4.5 0 0 0 47.5 22.5Z"/><path d="M22.8 22.5H30.2M40.8 22.5H48.2"/></g>
+              <g class="face-sleep"><path d="M21 24.5H27M39 24.5H45"/></g>
+            </g>
+          </svg>
+        </span>
+        <span id="sleep-symbol" hidden aria-hidden="true">zZ</span>
+        <span id="emotion-orb" hidden aria-hidden="true"></span>
+        <span id="pet-name" aria-hidden="true"></span>
+      </button>
+    <button id="food" hidden title="아기 근처로 끌어 주세요. 클릭해도 놓을 수 있어요." aria-label="먹이. 아기 근처로 끌거나 클릭해서 놓기"><span aria-hidden="true"></span></button>
+    <p id="save-status" role="status"></p>
+    <p id="growth-status" role="status"></p>
+    <p id="wifi-notice" role="status"></p>
+    <section id="growth-card" data-pet-interactive hidden aria-live="polite"><div><p id="growth-card-text"></p><dl id="growth-preparation" hidden>
+      <dt>내일 일정</dt><dd id="growth-preparation-schedule"></dd>
+      <dt>준비 할 일</dt><dd id="growth-preparation-task"></dd>
+    </dl><p id="growth-ai-notice" hidden>AI로 더 많이 알아들어요. 메뉴에서 끌 수 있어요.</p></div><div class="growth-actions"><span id="growth-preparation-date" aria-label="할 일 날짜" hidden></span><button type="button" id="growth-yes"></button><button type="button" id="growth-no" class="secondary"></button></div></section>
+    <section id="hatch-overlay" class="hatch-sequence inline" aria-label="부화 장면" hidden></section>
+    </main>
+  </body>
+</html>

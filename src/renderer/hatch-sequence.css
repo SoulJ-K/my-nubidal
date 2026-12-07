@@ -1,0 +1,169 @@
+.hatch-sequence { --ink: #283448; --surface: #f6f4ed; --line: #526782; color: var(--ink); background: var(--surface); font: 16px/1.5 system-ui, sans-serif; padding: 24px; text-align: center; border-radius: 24px; box-sizing: border-box; }
+.hatch-page { margin: 0; padding: 16px; background: #f6f4ed; color: #283448; font: 16px/1.5 system-ui, sans-serif; text-align: center; overflow-wrap: anywhere; }
+.hatch-page #hatch-status:empty { display: none; }
+.hatch-page #hatch-retry { min-height: 44px; padding: 8px 16px; font: inherit; }
+.hatch-page [data-step=naming] .hatch-art { height: 148px; }
+.hatch-page #name-hint { font-size: 14px; margin: 8px 0; }
+.hatch-sequence button, .hatch-sequence input { font: inherit; min-height: 44px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; padding: 8px 16px; }
+.hatch-sequence button { color: white; background: #354e70; cursor: pointer; }
+.hatch-sequence button:hover { background: #283e5c; }
+.hatch-sequence button:disabled { opacity: .6; cursor: wait; }
+.hatch-sequence :focus-visible { outline: 3px solid #a35a16; outline-offset: 4px; }
+.hatch-sequence label { display: block; }
+.hatch-sequence input { display: block; width: 100%; margin: 12px 0; color: var(--ink); background: white; }
+.hatch-sequence [role=alert] { color: #96342d; }
+.hatch-art { position: relative; height: 180px; width: 200px; max-width: 100%; margin: auto; }
+.hatch-art span { position: absolute; display: block; }
+.hatch-egg { width: 96px; height: 126px; background: #faf1d7; border: 3px solid #a79671; border-radius: 50% 50% 45% 45%; left: 48px; bottom: 8px; }
+.hatch-crack { display: none !important; height: 56px; width: 22px; background: #756749; clip-path: polygon(30% 0, 65% 35%, 38% 55%, 90% 100%, 0 57%, 33% 33%); left: 92px; bottom: 65px; }
+.hatch-orb { display: none !important; width: 28px; height: 28px; border-radius: 50%; background: #eec851; border: 2px solid #9c7416; left: 150px; bottom: 116px; }
+.hatch-baby { display: none !important; width: 90px; height: 85px; border-radius: 48% 48% 42% 42%; background: var(--birth-fill, #bed8ce); border: 3px solid var(--birth-line, #527c71); left: 53px; bottom: 16px; }
+.hatch-baby::before { content: ''; position: absolute; width: 6px; height: 9px; border-radius: 50%; background: #283448; top: 28px; left: 24px; box-shadow: 29px 0 #283448; }
+[data-step=prelude] .hatch-egg { animation: hatch-sway 1.8s ease-in-out infinite; }
+[data-step=crack] .hatch-crack, [data-step=orb] .hatch-crack { display: block !important; }
+[data-step=orb] .hatch-orb, [data-step=shell] .hatch-orb, [data-step=baby] .hatch-orb, [data-step=contact] .hatch-orb, [data-step=naming] .hatch-orb, [data-step=life] .hatch-orb { display: block !important; }
+[data-step=shell] .hatch-egg { clip-path: polygon(0 35%, 20% 65%, 40% 45%, 60% 65%, 80% 45%, 100% 35%, 100% 100%, 0 100%); }
+[data-step=baby] .hatch-egg, [data-step=contact] .hatch-egg, [data-step=naming] .hatch-egg, [data-step=life] .hatch-egg { display: none; }
+[data-step=baby] .hatch-baby, [data-step=contact] .hatch-baby, [data-step=naming] .hatch-baby, [data-step=life] .hatch-baby { display: block !important; }
+[data-step=contact] .hatch-baby { transform: translateY(6px); }
+@keyframes hatch-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .hatch-egg { animation: none !important; } }
+
+/* The product sequence is painted in the existing transparent pet panel. */
+html[data-hatching=true] main { width: 100vw; height: 100vh; }
+html[data-hatching=true] #egg, html[data-hatching=true] #food,
+html[data-hatching=true] .shadow, html[data-hatching=true] #save-status { display: none; }
+.hatch-sequence.inline { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0;
+  border-radius: 0; background: transparent; pointer-events: none; overflow: hidden; }
+.hatch-sequence.inline[hidden] { display: none; }
+.inline .hatch-art { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; pointer-events: none;
+  --shell: #405284; --edge: #b8a4dc; --glow: #b6b1ff; --mark: #f3d58b; }
+.inline .hatch-art::after { content: ''; position: absolute; left: calc(38px + var(--hatch-x, 0px));
+  top: calc(169px + var(--hatch-y, 0px)); width: 104px; height: 14px; border-radius: 50%;
+  background: #090c1899; filter: blur(8px); transform: scale(.8); }
+.inline .hatch-art span { box-sizing: border-box; }
+.inline .hatch-egg, .inline .hatch-shell-left, .inline .hatch-shell-right {
+  position: absolute; left: calc(38px + var(--hatch-x, 0px)); top: calc(28px + var(--hatch-y, 0px));
+  width: 104px; height: 140px; transform: scale(.8); transform-origin: 50% 100%;
+  border: 2px solid var(--edge); border-radius: 50% 50% 47% 47% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse at 34% 22%, #ffffff93 0%, transparent 37%),
+    radial-gradient(ellipse at 50% 60%, var(--shell) 0%, #263354 100%);
+  box-shadow: inset -8px -9px 14px #08122566, 0 0 24px var(--glow);
+}
+.inline .hatch-egg::before, .inline .hatch-shell-left::before, .inline .hatch-shell-right::before {
+  content: ''; position: absolute; inset: 16px 20px 19px; border: 2px solid var(--mark);
+  border-radius: 49%; opacity: .85;
+  clip-path: polygon(0 0,100% 0,100% 25%,0 25%,0 66%,100% 66%,100% 100%,0 100%);
+}
+.inline .hatch-egg::after, .inline .hatch-shell-left::after, .inline .hatch-shell-right::after {
+  content: '✦'; position: absolute; top: 42px; left: 39px; color: var(--mark);
+  font-size: 23px; text-shadow: 0 0 11px var(--glow);
+}
+.inline .hatch-crack { display: none; left: calc(82px + var(--hatch-x, 0px)); top: calc(64px + var(--hatch-y, 0px));
+  width: 24px; height: 76px; transform: scale(.8); background: #fff1ca;
+  clip-path: polygon(37% 0,94% 31%,41% 48%,84% 75%,18% 100%,38% 70%,0 47%,56% 29%);
+  filter: drop-shadow(0 0 8px var(--glow)); z-index: 2; }
+.inline .hatch-orb { display: none; left: calc(130px + var(--hatch-x, 0px)); top: calc(18px + var(--hatch-y, 0px));
+  width: 25px; height: 25px; border: 2px solid #f9e8a4; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, white, #f7df77 43%, #b1873e);
+  box-shadow: 0 0 16px #f9d867; z-index: 4; }
+.inline .hatch-shell-left, .inline .hatch-shell-right { display: none; z-index: 3; }
+.inline .hatch-shell-left { clip-path: polygon(0 0,100% 0,100% 47%,58% 54%,38% 44%,0 53%);
+  transform: translate(-26px,-16px) rotate(-18deg) scale(.8); }
+.inline .hatch-shell-right { clip-path: polygon(0 53%,38% 44%,58% 54%,100% 47%,100% 100%,0 100%);
+  transform: translate(27px,12px) rotate(16deg) scale(.8); }
+.inline .hatch-baby { display: none; left: calc(58px + var(--hatch-x, 0px)); top: calc(112px + var(--hatch-y, 0px));
+  width: 64px; height: 56px; transform: none; transform-origin: 50% 100%;
+  border-radius: 48% 48% 42% 42%; border: 3px solid var(--birth-line, #527c71); background: var(--birth-fill, #bed8ce);
+  box-shadow: inset 5px 7px 11px #ffffff77; z-index: 2; }
+.inline .hatch-baby::before { content: ''; position: absolute; width: 6px; height: 9px;
+  left: 21px; top: 18px; border-radius: 50%; background: #243548; box-shadow: 18px 0 #243548; }
+.inline .hatch-baby::after { content: none; }
+.inline[data-step=prelude] .hatch-egg { animation: hatch-inline-sway 1.1s ease-in-out alternate infinite; }
+.inline[data-step=crack] .hatch-crack, .inline[data-step=orb] .hatch-crack { display: block; }
+.inline[data-step=orb] .hatch-orb, .inline[data-step=shell] .hatch-orb,
+.inline[data-step=baby] .hatch-orb, .inline[data-step=contact] .hatch-orb,
+.inline[data-step=naming] .hatch-orb { display: block; }
+.inline[data-step=shell] .hatch-egg { display: none; }
+.inline[data-step=shell] .hatch-shell-left, .inline[data-step=shell] .hatch-shell-right { display: block; }
+.inline[data-step=baby] .hatch-egg, .inline[data-step=contact] .hatch-egg,
+.inline[data-step=naming] .hatch-egg { display: none; }
+.inline[data-step=baby] .hatch-baby, .inline[data-step=contact] .hatch-baby,
+.inline[data-step=naming] .hatch-baby { display: block; }
+.inline[data-step=contact] .hatch-baby { animation: hatch-approach .7s ease-out both; }
+/* Begin and finish at the committed anchor: lean toward the user, then settle.
+   Starting at -12px would teleport the already-visible baby on scene entry. */
+@keyframes hatch-approach { 0%, 100% { translate: 0 0; } 45% { translate: 6px 0; } }
+.inline > p[role=status] { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; }
+.inline > p[role=alert]:empty { display: none; }
+.inline > p[role=alert] { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px);
+  margin: 0; padding: 4px 7px; border-radius: 6px; background: #fffaf1; font: 12px/1.3 system-ui, sans-serif; }
+.inline > button { position: absolute; z-index: 5; left: 8px; bottom: 42px; min-height: 44px;
+  pointer-events: auto; }
+.inline > button[hidden] { display: none; }
+.inline form { position: absolute; z-index: 5; bottom: 8px;
+  left: clamp(8px, calc(90px + var(--hatch-x, 0px) - 120px), calc(100% - 248px));
+  width: 240px; height: 54px; box-sizing: border-box; min-height: 0; padding: 3px 8px 4px; margin: 0; border: 1px solid #c9d4e6;
+  border-radius: 11px; background: #f6f4edf2; color: #27364b; text-align: left;
+  box-shadow: 0 5px 16px #0b122455; pointer-events: auto; }
+.inline form label { display: block; font-size: 11px; line-height: 13px; }
+.inline form input { display: block; width: 120px; height: 30px; min-height: 30px;
+  margin: 2px 0 0; padding: 3px 6px; border-radius: 5px; font-size: 13px; }
+.inline form button { position: absolute; right: 8px; bottom: 4px; width: 100px; height: 30px;
+  min-height: 30px; padding: 2px 4px; border-radius: 6px; font-size: 10px; white-space: nowrap; pointer-events: auto; }
+.inline form #name-hint { position: absolute; width: 1px; height: 1px; margin: 0;
+  overflow: hidden; clip-path: inset(50%); }
+.inline form [role=alert]:empty { display: none; }
+.inline form [role=alert] { position: absolute; left: 0; bottom: calc(100% + 4px);
+  width: 100%; margin: 0; padding: 4px 6px; border-radius: 6px; background: #fffaf1;
+  font-size: 12px; line-height: 1.3; }
+@media (prefers-reduced-motion: reduce) {
+  .inline .hatch-egg, .inline .hatch-baby { animation: none !important; }
+}
+
+@keyframes hatch-inline-sway { 0%, 100% { rotate: -3deg; } 50% { rotate: 3deg; } }
+
+/* Reuse scene nodes, but never tween left/top: --hatch-x/y compensate for
+   the native window's instantaneous resize. Tweening those offsets makes the
+   world-space art jump with the window, then drift back for 1.2 seconds.
+   Expressive movement belongs in transform/translate independently of layout. */
+.inline .hatch-art span { transition: opacity .8s ease, transform 1.2s ease; }
+.inline .hatch-orb, .inline .hatch-baby, .inline .hatch-crack,
+.inline .hatch-shell-left, .inline .hatch-shell-right { display: block !important; opacity: 0; }
+.inline .hatch-egg { display: block !important; opacity: 1; }
+.inline[data-step=crack] .hatch-crack, .inline[data-step=orb] .hatch-crack { opacity: 1; }
+.inline[data-step=orb] .hatch-orb, .inline[data-step=shell] .hatch-orb,
+.inline[data-step=baby] .hatch-orb, .inline[data-step=contact] .hatch-orb,
+.inline[data-step=naming] .hatch-orb, .inline[data-step=life] .hatch-orb { opacity: 1; }
+.inline[data-step=shell] .hatch-egg, .inline[data-step=baby] .hatch-egg,
+.inline[data-step=contact] .hatch-egg, .inline[data-step=naming] .hatch-egg,
+.inline[data-step=life] .hatch-egg { opacity: 0; }
+.inline .hatch-shell-left, .inline .hatch-shell-right { transform: scale(.8); }
+.inline[data-step=shell] .hatch-shell-left { opacity: 1; transform: translate(-26px,-16px) rotate(-18deg) scale(.8); }
+.inline[data-step=shell] .hatch-shell-right { opacity: 1; transform: translate(27px,12px) rotate(16deg) scale(.8); }
+.inline[data-step=baby] .hatch-baby, .inline[data-step=contact] .hatch-baby,
+.inline[data-step=naming] .hatch-baby, .inline[data-step=life] .hatch-baby { opacity: 1; }
+.inline[data-step=baby] .hatch-baby::before { animation: hatch-look 1.8s ease-in-out; }
+.inline[data-step=naming] .hatch-orb { transform: translate(8px, 127px);
+  animation: hatch-orb-roll 2.8s ease-in-out infinite alternate; }
+.inline[data-step=naming][data-orb-side=left] .hatch-orb { transform: translate(-112px, 127px); }
+@keyframes hatch-look { 25% { translate: -4px 0; } 70% { translate: 4px 0; } }
+@keyframes hatch-orb-roll { to { translate: 5px 0; rotate: 18deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .inline .hatch-art span, .inline .hatch-art span::before { animation: none !important; transition: none !important; }
+}
+
+/* Shared by the first hatch view and the same pet in its everyday window. */
+[data-birth-color=cream] { --birth-fill: #eee1bc; --birth-line: #8a744b; }
+[data-birth-color=mint] { --birth-fill: #c6e3d4; --birth-line: #537e6d; }
+[data-birth-color=sky] { --birth-fill: #c8e0ef; --birth-line: #557894; }
+[data-birth-color=lavender] { --birth-fill: #ddd5ee; --birth-line: #786688; }
+[data-birth-color=light-pink] { --birth-fill: #f2d1e0; --birth-line: #93677b; }
+[data-birth-color=apricot] { --birth-fill: #f6d2af; --birth-line: #926b47; }
+[data-birth-color=butter-yellow] { --birth-fill: #f3de92; --birth-line: #887033; }
+[data-birth-color=spring-green] { --birth-fill: #d6e3ab; --birth-line: #66763f; }
+[data-birth-color=light-teal] { --birth-fill: #a9d8d2; --birth-line: #3f746e; }
+[data-birth-color=light-denim] { --birth-fill: #b6c5e4; --birth-line: #53698d; }
+[data-birth-color=light-mocha] { --birth-fill: #d5c5b5; --birth-line: #7c6756; }
+[data-birth-color=mist-gray] { --birth-fill: #d6dce0; --birth-line: #626e78; }

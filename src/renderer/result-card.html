@@ -1,0 +1,17 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'">
+<title>누비달 · 일 확인</title><link rel="stylesheet" href="prompt.css"><link rel="stylesheet" href="result-card.css"></head>
+<body class="result-card"><main>
+<p id="card-count" class="detail"></p><h1 id="card-title"></h1>
+<div id="answers" class="actions"><button id="done">했어요</button><button id="later" class="secondary">아직이에요</button><button id="cancel" class="secondary">취소할게요</button></div>
+<form id="later-form" hidden><button type="button" id="back" class="secondary">돌아가기</button><div class="actions"><button type="button" data-minutes="5">5분 뒤</button><button type="button" data-minutes="30">30분 뒤</button></div>
+<label for="delay">직접 입력</label><div class="custom-delay"><input id="delay" type="number" min="1" step="1" inputmode="numeric" placeholder="분" aria-label="재알림까지 남은 분"><button type="submit">예약</button></div></form>
+<div id="proposal" hidden><p class="proposal-line">아예 다른 때로 옮길까요?</p>
+<p id="move-explanation" class="detail" hidden>두 번 미룬 일정이에요. 원하면 새 시각을 정할 수 있어요.</p>
+<div class="actions proposal-actions"><button type="button" id="move-tomorrow" class="secondary"></button><button type="button" id="move-custom" class="secondary">직접 정하기</button><button type="button" id="decline" class="secondary">괜찮아요</button></div></div>
+<form id="move-form" hidden><button type="button" id="move-back" class="secondary">돌아가기</button>
+<label for="move-input">언제로 옮길까요?</label><div class="custom-delay"><input id="move-input" type="text" maxlength="60" placeholder="예: 내일 오전 9시" aria-label="옮길 때"><button type="submit">확인</button></div>
+<button type="button" id="move-confirm" hidden>옮기기</button></form>
+<button id="undo" class="secondary" hidden>완료 되돌리기</button>
+<p id="card-result" role="status" aria-live="polite"></p>
+</main><script src="result-card.js"></script></body></html>
