@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480" width="1280" height="480" role="img" aria-labelledby="t d"><title id="t">My Nubidal의 네 성장 단계 — 알, 아기, 어린이, 성체</title><desc id="d">알·아기·어린이는 같은 크기의 기본 고리로 표시하고, 현재 개발·확인 중인 성체만 큰 노란 고리와 빛으로 강조한다. 각 단계의 캐릭터 특징은 유지한다. 성체는 앞 단계의 기능을 이어받고 내일 일정에 연결한 준비 할 일을 챙긴다.</desc><defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#06122b" />
+      <stop offset="1" stop-color="#0b254f" />
+    </linearGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffcf5a" stop-opacity=".28" />
+      <stop offset="1" stop-color="#ffcf5a" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#5fe1ff" stroke-opacity=".06" stroke-width="1" />
+    </pattern>
+    <filter id="neon" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="b" />
+      <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+    </filter>
+    <style>
+      .f { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', sans-serif; }
+      .m { font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 1.6px; }
+      .pulse { animation: pulse 2.6s ease-in-out infinite; }
+      .blink { transform-box: fill-box; transform-origin: center; animation: blink 5.5s ease-in-out infinite; }
+      @keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+      @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.12); } }
+      @media (prefers-reduced-motion: reduce) { .pulse, .blink { animation: none; } }
+    </style>
+  <radialGradient id="core-child" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#5fe1ff" stop-opacity=".28" />
+      <stop offset="1" stop-color="#5fe1ff" stop-opacity="0" />
+    </radialGradient>
+    </defs>
+
+  <rect width="1280" height="480" rx="20" fill="url(#bg)" />
+  <rect width="1280" height="480" rx="20" fill="url(#grid)" />
+  <g fill="none" stroke="#5fe1ff" stroke-opacity=".55" stroke-width="2">
+    <path d="M36 64V36h28M1216 36h28v28M1244 416v28h-28M64 444H36v-28" />
+  </g>
+
+  <text class="m" x="72" y="80" font-size="27" fill="#5fe1ff">함께 자라는 네 단계</text><path d="M244 190H406 M554 190H716 M864 190H996" fill="none" stroke="#5fe1ff" stroke-width="3" stroke-opacity=".6" stroke-linecap="round" /><g transform="translate(10 0)">
+    <circle cx="160" cy="190" r="62" fill="#0a1824" stroke="#5fe1ff" stroke-opacity=".8" stroke-width="2" />
+    <g filter="url(#neon)">
+      <ellipse cx="160" cy="192" rx="27" ry="36" fill="#0a2230" stroke="#bff3ff" stroke-width="3.500" />
+      <path d="M160 180l3.500 8.500 8.500 3.500-8.500 3.500-3.500 8.500-3.500-8.500-8.500-3.500 8.500-3.500Z" fill="#bff3ff" />
+    </g>
+  </g>
+
+  
+  <g transform="translate(80 0)" id="growth-baby">
+    <circle cx="400" cy="190" r="62" fill="#0a1824" stroke="#5fe1ff" stroke-opacity=".8" stroke-width="2" />
+    <g filter="url(#neon)">
+      <g transform="translate(400 192) scale(.56)">
+        <rect x="-64" y="-56" width="128" height="112" rx="60" ry="52" fill="#eef7fa" stroke="#9fe9ff" stroke-width="7" />
+        <g fill="#16202c">
+          <ellipse cx="-10" cy="-5" rx="6" ry="9" />
+          <ellipse cx="26" cy="-5" rx="6" ry="9" />
+        </g>
+      </g>
+    </g>
+  </g>
+
+  
+  <g transform="translate(150 0)" id="growth-child">
+    <circle cx="640" cy="190" r="62" fill="#0a1824" stroke="#5fe1ff" stroke-width="2" stroke-opacity=".8" />
+    <g filter="url(#neon)">
+      <g transform="translate(640 192) scale(.56)">
+        <rect x="-64" y="-56" width="128" height="112" rx="60" ry="52" fill="#eef7fa" stroke="#9fe9ff" stroke-width="7" />
+        <g transform="translate(-58 -50) scale(2)">
+          <path d="M29 -1C28 -8 35 -12 37 -7C38 -4 34.5 -3.5 34.5 -6.2" fill="none" stroke="#9fe9ff" stroke-width="3" stroke-linecap="round" />
+        </g>
+        <g fill="#16202c">
+          <ellipse cx="-10" cy="-5" rx="6" ry="9" />
+          <ellipse cx="26" cy="-5" rx="6" ry="9" />
+        </g>
+      </g>
+    </g>
+  </g>
+
+  
+  <g transform="translate(460 0)">
+    <circle cx="640" cy="190" r="104" fill="url(#core)" />
+    <circle cx="640" cy="190" r="74" fill="#0a1824" stroke="#ffcf5a" stroke-width="3" filter="url(#neon)" />
+    <g id="adult-orbit" fill="none" stroke="#ffcf5a" stroke-opacity=".8" stroke-width="2.5">
+      <path d="M728 190A88 88 0 0 1 664.255 274.591" />
+      <path d="M640 278A88 88 0 0 1 555.409 214.255" />
+      <path d="M552 190A88 88 0 0 1 615.745 105.409" />
+      <path d="M640 102A88 88 0 0 1 724.591 165.745" />
+      <animateTransform attributeName="transform" type="rotate" from="0 640 190" to="360 640 190" dur="32s" repeatCount="indefinite" />
+    </g>
+    <g filter="url(#neon)">
+      <g transform="translate(640 196) scale(.72)">
+        <rect x="-64" y="-56" width="128" height="112" rx="60" ry="52" fill="#eef7fa" stroke="#9fe9ff" stroke-width="6" />
+        <g transform="translate(-58 -50) scale(2)">
+          <path d="M29 -1C28 -8 35 -12 37 -7C38 -4 34.5 -3.5 34.5 -6.2" fill="none" stroke="#9fe9ff" stroke-width="3" stroke-linecap="round" />
+        </g>
+        <g fill="#16202c">
+          <ellipse cx="-10" cy="-5" rx="6" ry="9" />
+          <ellipse cx="26" cy="-5" rx="6" ry="9" />
+        </g>
+      </g>
+    </g>
+  </g>
+
+  
+  <text x="170" text-anchor="middle" class="m" y="318" font-size="13" fill="#5fe1ff">STAGE 01</text><text x="170" text-anchor="middle" class="f" y="350" font-size="27" font-weight="700" fill="#f2fbff">알</text><text x="170" text-anchor="middle" class="f" y="382" font-size="20" fill="#c5d6e0">시간을</text><text x="170" text-anchor="middle" class="f" y="406" font-size="20" fill="#c5d6e0">알려 줍니다</text><text x="170" text-anchor="middle" class="f" y="445" font-size="17" fill="#5fe1ff">구현</text><text x="480" text-anchor="middle" class="m" y="318" font-size="13" fill="#5fe1ff">STAGE 02</text><text x="480" text-anchor="middle" class="f" y="350" font-size="27" font-weight="700" fill="#f2fbff">아기</text><text x="480" text-anchor="middle" class="f" y="382" font-size="20" fill="#c5d6e0">마쳤는지</text><text x="480" text-anchor="middle" class="f" y="406" font-size="20" fill="#c5d6e0">챙깁니다</text><text x="480" text-anchor="middle" class="f" y="445" font-size="17" fill="#5fe1ff">구현</text><text x="790" text-anchor="middle" class="m" y="318" font-size="13" fill="#5fe1ff">STAGE 03</text><text x="790" text-anchor="middle" class="f" y="350" font-size="27" font-weight="700" fill="#f2fbff">어린이</text><text x="790" text-anchor="middle" class="f" y="382" font-size="20" fill="#c5d6e0">더 넓게 이해하고</text><text x="790" text-anchor="middle" class="f" y="406" font-size="20" fill="#c5d6e0">먼저 제안합니다</text><text x="790" text-anchor="middle" class="f" y="445" font-size="17" fill="#5fe1ff">구현</text><text x="1100" text-anchor="middle" class="m" y="318" font-size="13" fill="#ffcf5a">STAGE 04</text><text x="1100" text-anchor="middle" class="f" y="350" font-size="27" font-weight="700" fill="#ffcf5a">성체</text><text x="1100" text-anchor="middle" class="f" y="382" font-size="20" fill="#c5d6e0">내일의 준비를</text><text x="1100" text-anchor="middle" class="f" y="406" font-size="20" fill="#c5d6e0">함께 챙깁니다</text><text x="1100" text-anchor="middle" class="f" y="445" font-size="17" fill="#ffcf5a">개발·확인 중</text></svg>
