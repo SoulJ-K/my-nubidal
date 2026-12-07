@@ -1,0 +1,24 @@
+{
+  "name": "my-nubidal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "함께 자라고, 해야 할 일을 챙겨주는 macOS 데스크톱 비서 펫",
+  "main": "dist/src/main/index.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node scripts/copy-assets.mjs",
+    "start": "npm run build && electron .",
+    "test": "node scripts/test.mjs",
+    "package:mac": "npm run build && node scripts/package-mac.mjs",
+    "package:mac:release": "npm run build && node scripts/package-mac-release.mjs",
+    "test:mac-release": "node scripts/test-mac-release.mjs",
+    "test:mac-package": "node scripts/test-mac-package.mjs",
+    "test:notifications": "node scripts/test.mjs --only notifications-checks",
+    "test:ci": "npm run build -- --headless && node scripts/test-ci.mjs"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "44.4.5",
+    "typescript": "7.0.2"
+  }
+}
