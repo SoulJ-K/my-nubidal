@@ -1,15 +1,34 @@
-import { app, BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, screen, type Menu } from 'electron';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { petDatabasePath } from '../../src/storage/pet-repository';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const lifecycle = require('../../src/main/app') as typeof import('../../src/main/app');
-const startJarvis = lifecycle.startJarvis;
-
 // Only this test entry point accepts an alternate store. Production has no such switch.
 const [directory, mode] = process.argv.slice(2);
-if (!directory || !['once', 'hold', 'exercise', 'react-hold', 'care', 'renderer-crash'].includes(mode)) throw new Error('Invalid test arguments');
+if (!directory || !['once', 'hold', 'exercise', 'react-hold', 'care', 'renderer-crash', 'stage-menu'].includes(mode)) throw new Error('Invalid test arguments');
 app.setPath('userData', directory);
+let trayMenu: Menu | undefined;
+const loader = require('node:module');
+const originalLoad = loader._load;
+if (mode === 'stage-menu') {
+  app.setPath('sessionData', directory);
+  BrowserWindow.prototype.show = function () {};
+  BrowserWindow.prototype.showInactive = function () {};
+  const appModule = require.resolve('../../src/main/app');
+  loader._load = function (this: unknown, request: string, parent: { filename: string }, ...args: unknown[]) {
+    const exported = originalLoad.call(this, request, parent, ...args);
+    if (request !== 'electron' || parent.filename !== appModule) return exported;
+    return { ...exported, Tray: class {
+      setTitle() {}
+      setToolTip() {}
+      setContextMenu(menu: Menu) { trayMenu = menu; }
+      destroy() {}
+    } };
+  };
+}
+const lifecycle = require('../../src/main/app') as typeof import('../../src/main/app');
+loader._load = originalLoad;
+const startJarvis = lifecycle.startJarvis;
 const timeout = setTimeout(() => app.exit(2), 20_000);
 
 async function inspect(win: BrowserWindow) {
@@ -148,9 +167,15 @@ async function exerciseCare(win: BrowserWindow) {
 
 // Exercise the production entry; override only test presentation/callbacks.
 lifecycle.startJarvis = () => startJarvis({
-  show: false,
+  show: mode === 'stage-menu',
   onReady: async win => {
     const initial = await inspect(win);
+    if (mode === 'stage-menu') {
+      assert.ok(trayMenu);
+      assert.equal(BrowserWindow.getAllWindows().some(window => window.isVisible()), false);
+      console.log(`TEST_READY:${JSON.stringify({ labels: trayMenu.items.map(item => item.label) })}`);
+      clearTimeout(timeout); app.quit(); return;
+    }
     if (mode === 'renderer-crash') {
       const windowId = win.id;
       const windowCount = BrowserWindow.getAllWindows().length;

@@ -210,8 +210,9 @@ export function createGrowthScene(win: BrowserWindow, growth: GrowthRepository, 
     menuLabel(): string | null {
       try {
         const state = read();
-        if (!state) return null;
-        if (adultOfferable(state, now())) return state.adultInvitedAtMs === undefined ? '성체 성장 함께 보기' : '성체 성장 이어보기';
+        if (!state || state.stage === 'adult') return null;
+        // Seeing or deferring the invitation has not started an adult growth scene.
+        if (adultOfferable(state, now())) return '성체 성장 함께 보기';
         if (!growthOfferable(state, now())) return null;
         return state.scene === undefined ? '성장 함께 보기' : '성장 이어보기';
       } catch { return null; }

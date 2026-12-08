@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { growthInvitable, growthOfferable, initialGrowth, markChildReady, markInvited, nextGrowthScene, validateGrowth, witnessGrowth, type Growth } from '../src/pet/growth';
+import { ADULT_GROWTH_MS, becomeAdult, inviteAdult, growthInvitable, growthOfferable, initialGrowth, markChildReady, markInvited, nextGrowthScene, validateGrowth, witnessGrowth, type Growth } from '../src/pet/growth';
 import { hatchScenes } from '../src/pet/lifecycle';
 import { BabyLifeRepository } from '../src/storage/baby-life-repository';
 import { GrowthRepository } from '../src/storage/growth-repository';
@@ -101,7 +101,7 @@ test('the existing introduction consumes the AI notice only after a current, vis
   } finally { loader._load = load; }
 
   let state = ready;
-  const at = READY + DAY;
+  let at = READY + DAY;
   for (const phase of ['curl', 'glow', 'settled', 'met'] as const) state = witnessGrowth(state, phase, at);
   let growthWrites = 0, noticeWrites = 0, guidesOpened = 0, pending = true;
   const repo = { read: () => state, witness: (phase: Parameters<typeof witnessGrowth>[1]) => {
@@ -155,5 +155,15 @@ test('the existing introduction consumes the AI notice only after a current, vis
     assert.equal(growthWrites, 1, 'the upgrade card does not replay or save the growth scene');
     assert.equal(guidesOpened, 1);
     assert.equal(scene.click(true), false);
+    assert.equal(scene.menuLabel(), null, 'a completed child scene has no growth menu before adult readiness');
+    at += ADULT_GROWTH_MS;
+    assert.equal(scene.menuLabel(), '성체 성장 함께 보기');
+    state = inviteAdult(state, at);
+    assert.equal(scene.menuLabel(), '성체 성장 함께 보기', 'an invitation alone is not a started growth scene');
+    state = becomeAdult(state, at);
+    assert.equal(scene.menuLabel(), null, 'adult completion removes growth menus');
+    state = { ...state, scene: 'met' };
+    validateGrowth(state);
+    assert.equal(scene.menuLabel(), null, 'a leftover earlier-stage introduction cannot add a growth menu for an adult');
   } finally { scene.dispose(); }
 });

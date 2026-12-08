@@ -199,13 +199,14 @@ app.whenReady().then(async () => {
   autoTick();
   assert.equal(scene.busy(), false, 'a deferred invite never automatically reopens');
   assert.equal(scene.click(true), false);
-  assert.equal(scene.menuLabel(), '성체 성장 이어보기');
+  assert.equal(scene.menuLabel(), '성체 성장 함께 보기');
   assert.equal(scene.open(), true);
   assert.equal(nativeFocus, 1, 'the explicit menu path may focus the card');
   await until(async () => await data('growthCard') === 'adult-confirm');
   await shot('10-adult-resume.png');
   await run("document.querySelector('#growth-yes').click()");
   await until(async () => await data('growthCard') === 'adult-grown' && await data('growth') === 'adult');
+  assert.equal(scene.menuLabel(), null, 'confirming adult growth removes the menu immediately');
   assert.equal(await run("getComputedStyle(document.querySelector('.adult-tuft')).display"), 'block');
   assert.equal(await bodyColor(), baseColor);
   await pause(1300); await shot('11-adult-grown.png');
@@ -213,6 +214,7 @@ app.whenReady().then(async () => {
   await run("document.querySelector('#growth-yes').click()");
   await until(async () => await data('growthCard') === '');
   await shot('12-adult-idle.png');
+  assert.equal(scene.menuLabel(), null, 'dismissing the completion card does not restore the growth menu');
   autoTick();
   assert.equal(preparationReads, 1, 'an idle adult checks for a candidate on the first safe tick');
   autoTick();
