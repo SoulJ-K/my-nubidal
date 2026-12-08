@@ -2,7 +2,7 @@
 
 [제품 요구사항](Jarvis_Pet_PRD.md) · [성장 설계](Jarvis_Pet_Character_and_Growth_Design.md) · [저장 결정](ADR-001-local-pet-storage.md) · [남은 작업](Jarvis_Pet_Backlog.md)
 
-2026-12-08 기준 앱 코드 `09638d9`를 대조한 문서다. 아래 검사 파일은 검증 경로이며, 파일이 있다는 사실만으로 실행 통과를 뜻하지 않는다. 실제 실행 기록은 [README의 검사 범위](../README.md#source-checks)에서 구분한다.
+2026-12-08 기준 앱 코드 `09638d9`와 이후 작업 브랜치의 단계별 식사 변경을 대조한 문서다. 식사 변경의 배포·개인 설치 반영은 별도다. 아래 검사 파일은 검증 경로이며, 파일이 있다는 사실만으로 실행 통과를 뜻하지 않는다. 실제 실행 기록은 [README의 검사 범위](../README.md#source-checks)에서 구분한다.
 
 **바로가기**
 
@@ -72,6 +72,10 @@ Electron으로 데스크톱 창과 운영체제 기능을 연결하고, TypeScri
 **주요 구현:** [생활](../src/pet/baby-life.ts), [교감](../src/pet/baby-social.ts), [화면](../src/renderer/pet.ts)
 
 **관련 검사:** [생활](../tests/baby-life.test.ts), [교감](../tests/baby-social.test.ts)
+
+식사는 `MEAL_INTERVAL_MS`의 아기 30분·어린이 3시간·성체 8시간을 따른다. [생활 저장소](../src/storage/baby-life-repository.ts)가 저장된 성장 단계를 읽어 표시와 먹이 제공 검증에 함께 전달한다. 배고픈 동안 먹이를 유지하고, 같은 식사 기회의 식별값은 수면·알림·재시작을 지나도 유지한다. [생활 연속성 검사](../tests/baby-v02.test.ts)에서 단계별 경계·뒤늦은 제공·이전 먹이 중복 거절·성장 전환·간식·재시작을 확인한다.
+
+저장 형식 버전 7과 기존 `hungerMs`의 30분 상한은 유지한다. 긴 식사 간격은 마지막 식사 완료 시각 또는 선택 필드 `hungerStartedElapsedMs`로 계산한다. 필드가 없는 자료는 기존 배고픔 경과를 기준으로 이어받으며, 기존 도구가 읽던 필수 구조를 바꾸지 않는다.
 
 ### 어린이·성체 성장과 장면
 

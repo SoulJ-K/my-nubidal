@@ -11,6 +11,7 @@ import { BabyLifeRepository } from '../src/storage/baby-life-repository';
 import { LifecycleRepository } from '../src/storage/lifecycle-repository';
 import { hatchScenes } from '../src/pet/lifecycle';
 import { petDatabasePath, loadOrCreateEgg } from '../src/storage/pet-repository';
+import { ADULT_GROWTH_MS, growthDocument, type GrowthStage } from '../src/pet/growth';
 const tick = { type: 'tick' } as const;
 const quiet: BabyAttention = { holdLife: false, level: 0, intervalSeconds: 60 };
 const held: BabyAttention = { holdLife: true, level: 2, intervalSeconds: 60 };
@@ -250,4 +251,102 @@ test('a refused snack request shows the deferral gesture; an allowed one does no
   assert.deepEqual(repo.snackRefusal(), { reason: 'sleeping', wakeInMs: T.sleep - 60_000 });
   assert.equal(repo.view(repo.read()!).mealDeferred, true);
   repo.close();
+});
+
+test('each stage waits its full interval after eating; late feeding works and old offers cannot feed again', () => {
+  const mealAt = 10 * 60_000;
+  for (const [stage, interval] of [['baby', 30 * 60_000], ['child', 3 * 60 * 60_000], ['adult', 8 * 60 * 60_000]] as const) {
+    const fed = { ...initialBabyLife(mealAt), elapsedMs: mealAt, lastMealFinishedElapsedMs: mealAt };
+    const before = advance(fed, mealAt + interval - 1, tick, quiet, stage).state;
+    assert.equal(babyView(before, quiet, stage).offerId, null, stage);
+    const hungry = advance(before, mealAt + interval, tick, quiet, stage).state;
+    const offerId = babyView(hungry, quiet, stage).offerId;
+    assert.ok(offerId, stage);
+    const later = advance(hungry, mealAt + interval + 60_000, tick, quiet, stage).state;
+    assert.equal(babyView(later, quiet, stage).offerId, offerId);
+    const command = { type: 'feed', offerId, x: 200, y: 200, approachMs: 8000 } as const;
+    const eating = advance(later, later.observedAtMs, command, quiet, stage).state;
+    assert.ok(eating.meal, stage);
+    const done = advance(eating, eating.observedAtMs + 13_500, tick, quiet, stage).state;
+    assert.equal(babyView(done, quiet, stage).offerId, null);
+    assert.equal(babyView(advance(done, done.observedAtMs + interval - 1, tick, quiet, stage).state, quiet, stage).offerId, null);
+    const next = advance(done, done.observedAtMs + interval, tick, quiet, stage).state;
+    assert.ok(babyView(next, quiet, stage).offerId);
+    assert.notEqual(babyView(next, quiet, stage).offerId, offerId);
+    assert.equal(advance(next, next.observedAtMs, command, quiet, stage).state.meal, null);
+  }
+});
+
+test('hungry food returns after schedules and sleep without expiring or becoming a new offer', () => {
+  for (const [stage, interval] of [['baby', 30 * 60_000], ['child', 3 * 60 * 60_000], ['adult', 8 * 60 * 60_000]] as const) {
+    const hungry = advance(initialBabyLife(0), interval, tick, quiet, stage).state;
+    const id = babyView(hungry, quiet, stage).offerId;
+    assert.ok(id);
+    assert.equal(babyView(hungry, held, stage).offerId, null);
+    const asleepAt = interval + (stage === 'baby' ? 15 : 45) * 60_000;
+    const asleep = advance(hungry, asleepAt, tick, quiet, stage).state;
+    assert.equal(babyView(asleep, quiet, stage).offerId, null);
+    const awake = advance(asleep, asleepAt + 15 * 60_000, tick, quiet, stage).state;
+    assert.equal(babyView(awake, quiet, stage).offerId, id);
+    assert.ok(advance(awake, awake.observedAtMs, { type: 'feed', offerId: id, x: 200, y: 200, approachMs: 8000 }, quiet, stage).state.meal);
+  }
+});
+
+test('stored child/adult stages, delayed feeding and snack hunger reset survive restart on the existing format', t => {
+  for (const [stage, interval] of [['child', 3 * 60 * 60_000], ['adult', 8 * 60 * 60_000]] as const) {
+    const directory = seed(t); let now = 0;
+    let repo = new BabyLifeRepository(directory, () => now);
+    const identity = loadOrCreateEgg(directory);
+    const db = new DatabaseSync(petDatabasePath(directory));
+    const setStage = (next: GrowthStage) => db.prepare('UPDATE growth SET snapshot=?').run(growthDocument({
+      stage: next, readyAtMs: 0, childSinceMs: 0, revision: 4,
+      ...(next === 'adult' && { adultSinceMs: ADULT_GROWTH_MS }),
+    }));
+    setStage(stage);
+    now = ADULT_GROWTH_MS; repo.finishSnack();
+    const finishedAt = now;
+    now += 30 * 60_000; repo.apply(tick);
+    assert.equal(repo.view(repo.read()!).offerId, null, `${stage} must not use the baby interval`);
+    const earlyId = babyView(repo.read()!).offerId!;
+    assert.ok(earlyId, 'a baby would already be allowed food at this time');
+    assert.equal(repo.apply({ type: 'feed', offerId: earlyId, x: 200, y: 200, approachMs: 8000 }).meal, null,
+      'the write path also checks the stored growth stage');
+    repo.close();
+    now = finishedAt + interval;
+    repo = new BabyLifeRepository(directory, () => now); repo.apply(tick);
+    const id = repo.view(repo.read()!).offerId; assert.ok(id, stage);
+    assert.equal(repo.read()!.hungerMs, T.hungry, 'legacy counter keeps its old upper bound');
+    repo.close(); now += 60_000;
+    repo = new BabyLifeRepository(directory, () => now); repo.apply(tick);
+    assert.equal(repo.view(repo.read()!).offerId, id, 'missed food remains available after restart');
+    assert.ok(repo.apply({ type: 'feed', offerId: id, x: 200, y: 200, approachMs: 8000 }).meal);
+    now += 13_500; repo.apply(tick);
+    assert.equal(repo.canEatSnack(), true);
+    repo.beginSnackMeal(`snack-${stage}`); now += T.chew; repo.apply(tick);
+    assert.equal(repo.view(repo.read()!).offerId, null, 'snack completion resets hunger');
+    assert.equal(repo.canEatSnack(), true, 'another requested snack does not wait the regular interval');
+    const snackFinished = now;
+    now += interval - 1; repo.apply(tick);
+    assert.equal(repo.view(repo.read()!).offerId, null);
+    now++; repo.apply(tick); assert.ok(repo.view(repo.read()!).offerId);
+    if (stage === 'child') {
+      setStage('adult');
+      assert.equal(repo.view(repo.read()!).offerId, null, 'growth switches interval without resetting elapsed hunger');
+      now = snackFinished + 8 * 60 * 60_000; repo.apply(tick);
+      assert.ok(repo.view(repo.read()!).offerId);
+    }
+    assert.equal(db.prepare('PRAGMA user_version').get()!.user_version, 7);
+    assert.deepEqual(loadOrCreateEgg(directory), identity);
+    db.close(); repo.close();
+  }
+});
+
+test('legacy hunger snapshots adopt the known elapsed hunger and validate the optional clock', () => {
+  const old = { ...initialBabyLife(0), elapsedMs: 60 * 60_000, hungerMs: T.hungry };
+  validateBabyLife(old);
+  const next = advance(old, 150 * 60_000, tick, quiet, 'child').state;
+  assert.equal(next.hungerStartedElapsedMs, 30 * 60_000);
+  assert.ok(babyView(next, quiet, 'child').offerId, 'known 30 minutes plus 150 minutes reaches three hours');
+  assert.throws(() => validateBabyLife({ ...next, hungerStartedElapsedMs: next.elapsedMs + 1 }), /STATE_INVALID/);
+  assert.throws(() => validateBabyLife({ ...next, hungerStartedElapsedMs: NaN }), /STATE_INVALID/);
 });

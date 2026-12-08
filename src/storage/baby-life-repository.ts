@@ -106,10 +106,13 @@ export class BabyLifeRepository {
     if (state.elapsedMs !== this.read()?.elapsedMs) throw new Error('SOCIAL_STATE_MISMATCH');
     return state;
   }
+  private growthStage() {
+    return readStoredGrowth(JSON.parse(String(this.db.prepare('SELECT snapshot FROM growth WHERE singleton=1').get()!.snapshot))).stage;
+  }
   view(state: BabyLife) {
     const lifecycle = JSON.parse(String(this.db.prepare('SELECT snapshot FROM lifecycle WHERE singleton=1').get()!.snapshot));
     if (typeof lifecycle.orbId !== 'string') throw new Error('ORB_MISSING');
-    const view = babyView(state, this.attention);
+    const view = babyView(state, this.attention, this.growthStage());
     return { ...view, social: socialView(this.readSocial(), lifecycle.orbId,
       view.behavior === 'resting', view.behavior === 'drowsy') };
   }
@@ -124,7 +127,7 @@ export class BabyLifeRepository {
         const before = saved;
         const socialBefore = this.readSocial();
         const bodyCommand = command.type === 'feed' || command.type === 'touch' || command.type === 'snack-begin' || command.type === 'snack-finished' || command.type === 'meal-deferred' ? command : { type: 'tick' } as const;
-        const { state, events } = advanceBabyLife(before, now, bodyCommand, this.attention);
+        const { state, events } = advanceBabyLife(before, now, bodyCommand, this.attention, this.growthStage());
         if (!state.attentionPreference) {
           const identity = String(this.db.prepare('SELECT snapshot FROM lifecycle WHERE singleton=1').get()!.snapshot);
           const hash = [...String(JSON.parse(identity).orbId)].reduce((sum, c) => sum + c.charCodeAt(0), 0);
@@ -168,7 +171,7 @@ export class BabyLifeRepository {
   }
   canEatSnack(): boolean { return this.snackRefusal() === null; }
   /** Call once per successful deletion receipt. Eating resumes across restart and
-   * completes through the normal tick; the next normal food waits the fifteen-minute gap. */
+   * completes through the normal tick; the next normal food waits the stage's hunger interval. */
   beginSnackMeal(receiptId?: string): void { this.apply({ type: 'snack-begin', receiptId }); }
   /** Call only after an actually successful snack. Never use for an attempted deletion. */
   finishSnack(): void { this.apply({ type: 'snack-finished' }); }
