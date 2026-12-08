@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -41,6 +41,7 @@ test('개인용·검사용 자료와 전달용 설정을 섞지 않는다', () =
 });
 test('설치 도구는 문법과 옵션을 검사하고 앱 없는 상태에서는 설치하지 않는다', () => {
   execFileSync('/bin/bash', ['-n', path.join(root, 'scripts/install-mac.command')]);
+  execFileSync('/bin/bash', ['-n', path.join(root, 'scripts/update-mac.command')]);
   const destination = path.join(mkdtempSync(path.join(tmpdir(), 'nubidal-no-app-')), 'Applications');
   const result = spawnSync('/bin/bash', [path.join(root, 'scripts/install-mac.command'), '--install', '--destination', destination], { encoding: 'utf8' });
   assert.notEqual(result.status, 0);
@@ -101,7 +102,10 @@ if (args.length) test('실제 압축 파일의 무결성·서명·첫 설치·�
   }
   const files = readdirSync(payload, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile())
     .map(entry => path.relative(payload, path.join(entry.parentPath, entry.name)));
-  assert(files.every(file => file === 'package.json' || file === 'launch.cjs' || file === 'dist/native/jarvis-dock-snack.node' || file.startsWith('dist/src/')));
+  assert(files.every(file => file === 'package.json' || file === 'launch.cjs' || file === 'dist/native/jarvis-dock-snack.node' || file.startsWith('dist/src/') || ['scripts/update-mac.cjs', 'scripts/lib/mac-update.cjs'].includes(file)));
+  assert(existsSync(path.join(extracted, '업데이트.command')));
+  assert(statSync(path.join(extracted, '업데이트.command')).mode & 0o111);
+  assert(readFileSync(path.join(payload, 'scripts/lib/mac-update.cjs')).equals(readFileSync(path.join(root, 'scripts/lib/mac-update.cjs'))));
   assert(files.every(file => !/\.(db|sqlite3?|env|log)$/.test(file)));
   const appPackage = path.join(extracted, '누비달.app/Contents/Resources/app/package.json');
   const originalPackage = readFileSync(appPackage);
