@@ -1,6 +1,9 @@
-/** Temporary tuning for the basic-life prototype, not hatch/growth requirements. */
-export const BABY_TIMING = Object.freeze({ hungry: 30 * 60_000, foodEvery: 10 * 60_000,
-  foodVisible: 90_000, awake: 45 * 60_000, drowsy: 5 * 60_000, sleep: 15 * 60_000,
+import type { GrowthStage } from './growth';
+
+export const MEAL_INTERVAL_MS = Object.freeze({ baby: 30 * 60_000, child: 3 * 60 * 60_000, adult: 8 * 60 * 60_000 });
+/** The legacy hunger counter stays capped at 30 minutes for saved-data compatibility. */
+export const BABY_TIMING = Object.freeze({ hungry: MEAL_INTERVAL_MS.baby,
+  awake: 45 * 60_000, drowsy: 5 * 60_000, sleep: 15 * 60_000,
   // Old saved meals have no approachMs and retain their original timing.
   approach: 1200, meal: 5000, approachMin: 8000, approachMax: 20_000, chew: 5500,
   mealGap: 15 * 60_000, careCooldown: 30_000 });
@@ -28,6 +31,8 @@ export interface BabyLife {
   revision: number; observedAtMs: number; elapsedMs: number; hungerMs: number;
   lastCareElapsedMs: number | null;
   lastMealFinishedElapsedMs?: number;
+  /** Initial hunger clock, also used to adopt legacy snapshots without a meal timestamp. */
+  hungerStartedElapsedMs?: number;
   pendingSleepMs?: number;
   mealDeferredUntil?: number;
   snackPending?: boolean;
@@ -60,6 +65,7 @@ export function validateBabyLife(s: BabyLife): void {
       s.meal.approachMs !== undefined && !validApproachMs(s.meal.approachMs) ||
       s.meal.kind !== undefined && s.meal.kind !== 'snack'))) throw new Error('BABY_STATE_INVALID');
   if (s.lastMealFinishedElapsedMs !== undefined && (!integer(s.lastMealFinishedElapsedMs) || s.lastMealFinishedElapsedMs > s.elapsedMs) ||
+    s.hungerStartedElapsedMs !== undefined && (!integer(s.hungerStartedElapsedMs) || s.hungerStartedElapsedMs > s.elapsedMs) ||
     s.pendingSleepMs !== undefined && !integer(s.pendingSleepMs) ||
     s.mealDeferredUntil !== undefined && !integer(s.mealDeferredUntil) ||
     s.snackPending !== undefined && typeof s.snackPending !== 'boolean' ||
@@ -100,14 +106,16 @@ export function snackRefusal(s: BabyLife, attention: BabyAttention = QUIET_ATTEN
   if (babyView(s, attention).behavior === 'sleeping') return { reason: 'sleeping', wakeInMs: cycle - s.elapsedMs % cycle };
   return null;
 }
-export function babyView(s: BabyLife, attention: BabyAttention = QUIET_ATTENTION) {
+function hungerStartedAt(s: BabyLife): number {
+  return s.lastMealFinishedElapsedMs ?? s.hungerStartedElapsedMs ?? Math.max(0, s.elapsedMs - s.hungerMs);
+}
+export function babyView(s: BabyLife, attention: BabyAttention = QUIET_ATTENTION, stage: GrowthStage = 'baby') {
   const phase = s.elapsedMs % cycle;
   const dayPeriod = babyDayPeriod(s.observedAtMs);
   const behavior: 'approaching' | 'eating' | 'sleeping' | 'drowsy' | 'resting' = s.meal ? (s.elapsedMs - s.meal.startedElapsedMs < mealTiming(s.meal).approachMs ? 'approaching' : 'eating') :
     phase >= BABY_TIMING.awake && !attention.holdLife ? 'sleeping' : dayPeriod === 'late-night' || phase >= BABY_TIMING.awake - BABY_TIMING.drowsy ? 'drowsy' : 'resting';
-  const food = canStartMeal(s, attention) && behavior !== 'sleeping' && s.hungerMs >= BABY_TIMING.hungry &&
-    (s.elapsedMs - BABY_TIMING.hungry) % BABY_TIMING.foodEvery < BABY_TIMING.foodVisible;
-  return { revision: s.revision, behavior, dayPeriod, mealDeferred: s.elapsedMs < (s.mealDeferredUntil ?? 0), attention: { ...attention, preference: s.attentionPreference ?? 'bottom' }, offerId: food ? `food:${Math.floor(s.elapsedMs / BABY_TIMING.foodEvery)}` : null,
+  const food = canStartMeal(s, attention) && behavior !== 'sleeping' && s.elapsedMs - hungerStartedAt(s) >= MEAL_INTERVAL_MS[stage];
+  return { revision: s.revision, behavior, dayPeriod, mealDeferred: s.elapsedMs < (s.mealDeferredUntil ?? 0), attention: { ...attention, preference: s.attentionPreference ?? 'bottom' }, offerId: food ? `food:${hungerStartedAt(s)}` : null,
     meal: s.meal ? { id: s.meal.id, kind: s.meal.kind ?? 'food', ...reachableFoodPoint(s.meal.x, s.meal.y),
       progressMs: s.elapsedMs - s.meal.startedElapsedMs, ...mealTiming(s.meal) } : null };
 }
@@ -118,13 +126,14 @@ function sleepTotal(elapsed: number): number {
   return Math.floor(elapsed / cycle) * BABY_TIMING.sleep + Math.max(0, elapsed % cycle - BABY_TIMING.awake);
 }
 export function advanceBabyLife(before: BabyLife, now: number, command: BabyCommand,
-  attention: BabyAttention = QUIET_ATTENTION) {
+  attention: BabyAttention = QUIET_ATTENTION, stage: GrowthStage = 'baby') {
   validateBabyLife(before); validateAttention(attention);
   if (command.type === 'snack-begin' && command.receiptId !== undefined && !validSnackReceipt(command.receiptId)) throw new Error('BABY_SNACK_RECEIPT_INVALID');
   if (!Number.isSafeInteger(now) || now < 0) throw new Error('BABY_CLOCK_INVALID');
   const delta = Math.max(0, now - before.observedAtMs);
   const s: BabyLife = { ...before, observedAtMs: Math.max(now, before.observedAtMs),
-    elapsedMs: before.elapsedMs + delta, hungerMs: Math.min(BABY_TIMING.hungry, before.hungerMs + delta) };
+    elapsedMs: before.elapsedMs + delta, hungerMs: Math.min(BABY_TIMING.hungry, before.hungerMs + delta),
+    hungerStartedElapsedMs: hungerStartedAt(before) };
   const events: BabyExperience[] = [];
   const add = (kind: BabyExperience['kind'], durationMs?: number) => events.push({ kind, atMs: s.observedAtMs, ...(durationMs === undefined ? {} : { durationMs }) });
   if (s.meal && s.elapsedMs - s.meal.startedElapsedMs >= mealTiming(s.meal).approachMs + mealTiming(s.meal).chewMs) {
@@ -146,7 +155,7 @@ export function advanceBabyLife(before: BabyLife, now: number, command: BabyComm
     s.pendingSleepMs = ongoing;
   }
   if (command.type === 'feed') {
-    const view = babyView(s, attention);
+    const view = babyView(s, attention, stage);
     if (!validFoodPoint(command.x, command.y)) throw new Error('BABY_DROP_INVALID');
     if (!validApproachMs(command.approachMs)) throw new Error('BABY_APPROACH_INVALID');
     if (view.offerId !== null && command.offerId === view.offerId) {
@@ -172,7 +181,7 @@ export function advanceBabyLife(before: BabyLife, now: number, command: BabyComm
     s.meal = { id: `snack:${s.elapsedMs}:${s.revision}`, kind: 'snack', startedElapsedMs: s.elapsedMs, x: 200, y: 200 };
     s.snackPending = false; s.mealDeferredUntil = 0;
   }
-  if (delta > 0 || events.length || s.snackPending !== before.snackPending || s.lastSnackReceiptId !== before.lastSnackReceiptId || s.meal !== before.meal || s.pendingSleepMs !== before.pendingSleepMs || s.mealDeferredUntil !== before.mealDeferredUntil) s.revision++;
+  if (delta > 0 || events.length || s.hungerStartedElapsedMs !== before.hungerStartedElapsedMs || s.snackPending !== before.snackPending || s.lastSnackReceiptId !== before.lastSnackReceiptId || s.meal !== before.meal || s.pendingSleepMs !== before.pendingSleepMs || s.mealDeferredUntil !== before.mealDeferredUntil) s.revision++;
   validateBabyLife(s);
   return { state: s, events };
 }

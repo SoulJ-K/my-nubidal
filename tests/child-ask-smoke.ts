@@ -73,7 +73,7 @@ app.whenReady().then(async () => {
   await until(async () => await run("getComputedStyle(document.querySelector('#emotion-orb')).opacity") === '0');
 
   // 3. 먹이 기다리기 only when food is out; feeding answers it.
-  askNow += 61 * MIN; babyNow += 30 * MIN + 10_000;
+  askNow += 61 * MIN; babyNow += 3 * 60 * MIN + 10_000;
   // Watch the page only: window.babyLife.read() runs an inactive life tick, which would stop and restart solo play.
   await until(async () => await run("!document.querySelector('#food').hidden"), 200);
   // The jump also lets the baby's own 6-second orb play start (asks wait during play); let it start, then end.

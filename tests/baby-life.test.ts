@@ -46,15 +46,17 @@ function seed(t: test.TestContext, baby = true) {
   }
   lifecycle.close(); return directory;
 }
-test('time, food expiry/reappearance, drowsiness and autonomous sleep without AI', () => {
+test('hungry food stays available, returns after sleep, and autonomous life needs no AI', () => {
   const start = initialBabyLife(0);
   const hungry = advanceBabyLife(start, T.hungry, tick).state;
-  assert.equal(babyView(hungry).offerId, 'food:3');
-  assert.equal(babyView(advanceBabyLife(hungry, T.hungry + T.foodVisible, tick).state).offerId, null);
-  assert.ok(babyView(advanceBabyLife(hungry, T.hungry + T.foodEvery, tick).state).offerId);
+  assert.ok(babyView(hungry).offerId);
+  for (const later of [90_000, 10 * 60_000])
+    assert.equal(babyView(advanceBabyLife(hungry, T.hungry + later, tick).state).offerId, babyView(hungry).offerId);
   assert.equal(babyView(advanceBabyLife(start, T.awake - T.drowsy, tick).state).behavior, 'drowsy');
   assert.equal(babyView(advanceBabyLife(start, T.awake, tick).state).behavior, 'sleeping');
+  assert.equal(babyView(advanceBabyLife(start, T.awake, tick).state).offerId, null);
   assert.equal(babyView(advanceBabyLife(start, cycle, tick).state).behavior, 'resting');
+  assert.equal(babyView(advanceBabyLife(start, cycle, tick).state).offerId, babyView(hungry).offerId);
 });
 test('one offer, fixed eating time, stale/duplicate feed, and post-meal hunger', () => {
   let s = advanceBabyLife(initialBabyLife(0), T.hungry, tick).state;
