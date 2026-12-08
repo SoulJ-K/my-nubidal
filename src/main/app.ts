@@ -438,7 +438,7 @@ export function startJarvis(options: {
           schedule: id => schedules?.oneTimeRecord(id),
           cancel: action => joined.action(action),
           awaitingResult: (kind, id) => results.awaitingResult({ kind, id }),
-          available: guideAvailable,
+          available: () => state.stage === 'egg' && guideAvailable(),
           atEggStage: () => state.stage === 'egg',
           changed: guideChanged,
           failure: guideFailure,
@@ -450,7 +450,7 @@ export function startJarvis(options: {
       } catch { guideFailure(); }
       try {
         childGuide = new ChildOnboarding(guideStore, id => schedules?.oneTimeRecord(id), memos,
-          () => childStage && guideAvailable(), guideChanged, guideFailure, () => childStage && !quitting);
+          () => growthStage === 'child' && guideAvailable(), guideChanged, guideFailure, () => childStage && !quitting);
       } catch { guideFailure(); }
       const calendarDirectory = app.getPath('userData');
       const appleCalendar = show && (process.platform === 'darwin' || process.platform === 'win32')
@@ -645,11 +645,12 @@ export function startJarvis(options: {
         tray!.setTitle(displayed ? formatMenuTimer(displayed) : firstOffer ? '알 · 사용 안내' : label);
         tray!.setToolTip(`누비달 · ${label}${petVisibility.hidden ? ' · 숨김 중 · 식사와 알림 때 표시' : ''}`);
         const growthLabel=growthScene?.menuLabel() ?? null;
+        const eggGuideLabel = state.stage === 'egg' ? guide?.menuLabel : undefined;
         const babyGuideLabel = state.stage === 'baby' && !childStage ? babyGuide?.menuLabel : undefined;
-        const childGuideLabel = childStage ? childGuide?.menuLabel : undefined;
+        const childGuideLabel = growthStage === 'child' ? childGuide?.menuLabel : undefined;
         if (childStage && aiAvailable === undefined) void checkAI();
         const aiHelp = childStage && childGuide ? childGuide.aiHelp : undefined;
-        const menuKey=JSON.stringify([aiHelp, aiAvailable,label,hatching,lifecycle.read().completed,Boolean(panels),proposalSettings?.on,growthLabel,guide?.menuLabel,babyGuideLabel,childGuideLabel,petVisibility.hidden,win?.isVisible()]);
+        const menuKey=JSON.stringify([aiHelp, aiAvailable,label,hatching,growthStage,lifecycle.read().completed,Boolean(panels),proposalSettings?.on,growthLabel,eggGuideLabel,babyGuideLabel,childGuideLabel,petVisibility.hidden,win?.isVisible()]);
         if(menuKey===previousMenu)return;
         previousMenu=menuKey;
         const menu = Menu.buildFromTemplate([
@@ -679,14 +680,14 @@ export function startJarvis(options: {
           { label: hatching ? (lifecycle.read().completed === null ? '부화 함께 보기' : '첫 만남 이어보기') : '펫을 처음 위치로', click: hatching ? openHatch : reset },
           { label: '입력 / 타이머', enabled: Boolean(panels), click: () => panels?.open() },
           { label: '설정', enabled: Boolean(panels) && state.stage === 'baby' && !hatching, click: () => panels?.openSettings() },
-          ...(guide ? [{ label: guide.menuLabel, click: () => {
-            if (!hatch?.busy() && !growthScene?.busy()) panels?.openGuide('egg');
+          ...(eggGuideLabel ? [{ label: eggGuideLabel, click: () => {
+            if (state.stage === 'egg' && !hatch?.busy() && !growthScene?.busy()) panels?.openGuide('egg');
           } }] : []),
           ...(babyGuideLabel ? [{ label: babyGuideLabel, click: () => {
-            if (!hatch?.busy() && !growthScene?.busy()) panels?.openGuide('baby');
+            if (state.stage === 'baby' && !childStage && !hatch?.busy() && !growthScene?.busy()) panels?.openGuide('baby');
           } }] : []),
           ...(childGuideLabel ? [{ label: childGuideLabel, click: () => {
-            if (!growthScene?.busy()) panels?.openGuide('child');
+            if (growthStage === 'child' && !growthScene?.busy()) panels?.openGuide('child');
           } }] : []),
           ...(growthLabel ? [{ label: growthLabel, enabled: !petVisibility.hidden, click: () => { growthScene?.open(); } }] : []),
           // Child only (D-089): the switch appears with the ability, never before it.

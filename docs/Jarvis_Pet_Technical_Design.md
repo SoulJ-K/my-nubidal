@@ -2,7 +2,7 @@
 
 [제품 요구사항](Jarvis_Pet_PRD.md) · [성장 설계](Jarvis_Pet_Character_and_Growth_Design.md) · [저장 결정](ADR-001-local-pet-storage.md) · [남은 작업](Jarvis_Pet_Backlog.md)
 
-2026-12-08 기준 앱 코드 `09638d9`와 이후 작업 브랜치의 단계별 식사 변경을 대조한 문서다. 식사 변경의 배포·개인 설치 반영은 별도다. 아래 검사 파일은 검증 경로이며, 파일이 있다는 사실만으로 실행 통과를 뜻하지 않는다. 실제 실행 기록은 [README의 검사 범위](../README.md#source-checks)에서 구분한다.
+2026-12-08 기준 앱 코드 `09638d9`와 이후 소스의 단계별 식사·메뉴 변경을 대조한 문서다. 추가 변경의 배포·개인 설치 반영은 별도다. 아래 검사 파일은 검증 경로이며, 파일이 있다는 사실만으로 실행 통과를 뜻하지 않는다. 실제 실행 기록은 [README의 검사 범위](../README.md#source-checks)에서 구분한다.
 
 **바로가기**
 
@@ -82,6 +82,8 @@ Electron으로 데스크톱 창과 운영체제 기능을 연결하고, TypeScri
 **주요 구현:** [성장](../src/pet/growth.ts), [장면](../src/main/growth-scene.ts), [저장](../src/storage/growth-repository.ts)
 
 **관련 검사:** [규칙](../tests/growth.test.ts), [장면](../tests/growth-scene.test.ts)
+
+[메뉴 조립](../src/main/app.ts)은 생활의 내부 `baby` 식별값과 실제 성장 단계(`baby`·`child`·`adult`)를 구분한다. 안내 메뉴와 열기 조건은 해당 단계에만 적용하고, 어린이 이상에서 공유하는 AI·제안 기능 조건은 유지한다. 성체 초대 표시 기록은 「이어보기」의 근거로 쓰지 않으며, 성체 완료 상태에서는 이전 성장 장면 기록이 남아 있어도 성장 메뉴를 만들지 않는다. [시작 검사](../tests/startup.test.ts)는 격리된 실제 앱에서 네 단계의 메뉴와 재실행을, [성장 화면 검사](../tests/growth-scene-smoke.ts)는 성체 전환 직후의 메뉴 제거를 확인한다.
 
 ### 여러 타이머·이름+시간·메뉴 막대
 

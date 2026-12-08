@@ -11,6 +11,7 @@ import { loadOrCreateEgg, petDatabasePath } from '../src/storage/pet-repository'
 import { LifecycleRepository } from '../src/storage/lifecycle-repository';
 import { BabyLifeRepository } from '../src/storage/baby-life-repository';
 import { hatchScenes } from '../src/pet/lifecycle';
+import { growthDocument, type Growth } from '../src/pet/growth';
 
 test('temporary smoke cleanup reports busy-directory failures without uncaught dialogs', () => {
   for (const filename of ['baby-social-smoke.js', 'baby-smoke.js', 'egg-smoke.js', 'timer-smoke.js']) {
@@ -101,6 +102,42 @@ test('real Electron startup restores the same stored AND rendered egg across lau
   const second = launch(directory);
   assert.deepEqual(await second.ready, firstPet);
   assert.equal((await second.closed).code, 0);
+});
+
+test('real tray menus show only the current stage guide and never restore completed growth after restart', desktopTest, async t => {
+  for (const stage of ['egg', 'baby', 'child', 'adult'] as const) {
+    const directory = workspace(t);
+    if (stage !== 'egg') {
+      const life = new LifecycleRepository(directory, { namePolicy: { trim: true, maxCodePoints: 20 }, developmentTrigger: true });
+      let state = life.apply(0, { type: 'prepare' });
+      for (const scene of hatchScenes) state = life.apply(state.revision, { type: 'witness', scene });
+      life.apply(state.revision, { type: 'name', name: '메뉴 시험' }); life.close();
+      new BabyLifeRepository(directory).close();
+      if (stage !== 'baby') {
+        const now = Date.now(), day = 24 * 60 * 60_000;
+        const growth: Growth = { stage, readyAtMs: now - 16 * day, childSinceMs: now - 15 * day,
+          scene: 'introduced', revision: 8, adultInvitedAtMs: now - day,
+          ...(stage === 'adult' && { adultSinceMs: now - day }) };
+        const db = new DatabaseSync(petDatabasePath(directory));
+        db.prepare('UPDATE growth SET snapshot=?').run(growthDocument(growth)); db.close();
+      }
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const run = launch(directory, 'stage-menu');
+      const { labels } = await run.ready as { labels: string[] };
+      assert.equal((await run.closed).code, 0);
+      assert.equal(labels.filter(label => /^알 .*안내/.test(label)).length, stage === 'egg' ? 1 : 0, `${stage}: egg guide`);
+      assert.equal(labels.filter(label => /^아기 .*안내/.test(label)).length, stage === 'baby' ? 1 : 0, `${stage}: baby guide`);
+      assert.equal(labels.filter(label => /^어린이 안내/.test(label)).length, stage === 'child' ? 1 : 0, `${stage}: child guide`);
+      assert.equal(labels.includes('성체 성장 함께 보기'), stage === 'child');
+      assert.equal(labels.includes('성체 성장 이어보기'), false);
+      if (stage === 'adult') {
+        assert.equal(labels.some(label => /성장/.test(label)), false);
+        assert.ok(labels.includes('먼저 제안하기'), 'adult assistant abilities stay available');
+        assert.ok(labels.some(label => label.startsWith('AI 도움')), 'AI settings are independent of the child guide menu');
+      }
+    }
+  }
 });
 
 test('second app exits without opening an egg or changing its identity', desktopTest, async t => {
