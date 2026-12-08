@@ -270,6 +270,12 @@ export function packageMac({ validation = false, existingDataDirectory, signingI
   writeFileSync(path.join(payload, 'package.json'), JSON.stringify({
     name: pkg.name, version: pkg.version, private: true, main: 'launch.cjs',
   }, null, 2) + '\n');
+  if (distribution) {
+    mkdirSync(path.join(payload, 'scripts/lib'), { recursive: true });
+    for (const file of ['update-mac.cjs', 'lib/mac-update.cjs']) {
+      cpSync(path.join(root, 'scripts', file), path.join(payload, 'scripts', file));
+    }
+  }
   const launcher = distribution ? releaseLauncher(pkg.main) : validation
     ? readFileSync(path.join(root, 'scripts/mac-validation-entry.cjs'), 'utf8')
     : existingDirectory ? `const { app, dialog } = require('electron');

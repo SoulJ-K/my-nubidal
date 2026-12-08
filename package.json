@@ -1,6 +1,6 @@
 {
   "name": "my-nubidal",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "함께 자라고, 해야 할 일을 챙겨주는 macOS 데스크톱 비서 펫",
   "main": "dist/src/main/index.js",
@@ -12,6 +12,7 @@
     "package:mac": "npm run build && node scripts/package-mac.mjs",
     "package:mac:release": "npm run build && node scripts/package-mac-release.mjs",
     "test:mac-release": "node scripts/test-mac-release.mjs",
+    "test:mac-update": "node scripts/test-mac-update.mjs",
     "test:mac-package": "node scripts/test-mac-package.mjs",
     "test:notifications": "node scripts/test.mjs --only notifications-checks",
     "test:ci": "npm run build -- --headless && node scripts/test-ci.mjs"

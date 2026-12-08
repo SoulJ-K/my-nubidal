@@ -14,7 +14,7 @@ const built = packageMac({ distribution: true, signingIdentity: 'adhoc' });
 // This allowlist is checked again here before creating anything for upload.
 const files = readdirSync(built.payload, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile()).map(entry => path.relative(built.payload, path.join(entry.parentPath, entry.name)));
-if (files.some(file => !(file === 'launch.cjs' || file === 'package.json' || file.startsWith('dist/src/') || file === 'dist/native/jarvis-dock-snack.node')
+if (files.some(file => !(file === 'launch.cjs' || file === 'package.json' || file.startsWith('dist/src/') || file === 'dist/native/jarvis-dock-snack.node' || ['scripts/update-mac.cjs', 'scripts/lib/mac-update.cjs'].includes(file))
   || /\.(sqlite3?|db|env|log)$/.test(file))) throw new Error('UNEXPECTED_RELEASE_PAYLOAD');
 const review = mkdtempSync(path.join(root, 'out/mac-release-'));
 const assetBase = `nubidal-${pkg.version}-macos-arm64`;
@@ -22,6 +22,7 @@ const stage = path.join(review, assetBase);
 mkdirSync(stage);
 execFileSync('/usr/bin/ditto', [built.bundle, path.join(stage, '누비달.app')]);
 copyFileSync(path.join(root, 'scripts/install-mac.command'), path.join(stage, 'install-mac.command'));
+copyFileSync(path.join(root, 'scripts/update-mac.command'), path.join(stage, '업데이트.command'));
 copyFileSync(path.join(root, 'INSTALL.md'), path.join(stage, 'INSTALL.md'));
 const archiveName = `${assetBase}.zip`;
 const archive = path.join(review, archiveName);

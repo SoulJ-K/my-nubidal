@@ -1,6 +1,6 @@
 # My Nubidal Mac 설치 안내
 
-> [공식 Mac 체험판 배포 페이지](https://github.com/SoulJ-K/my-nubidal/releases/tag/v0.1.2)의 설치 파일과 검증값을 사용합니다. 파일이 없거나 다운로드·검증에 실패하면 중단하세요. 소스 빌드나 임의의 다른 다운로드로 대체하지 마세요.
+> [공식 Mac 체험판 배포 페이지](https://github.com/SoulJ-K/my-nubidal/releases/tag/v0.1.3)의 설치 파일과 검증값을 사용합니다. 파일이 없거나 다운로드·검증에 실패하면 중단하세요. 소스 빌드나 임의의 다른 다운로드로 대체하지 마세요.
 
 My Nubidal은 화면 위에서 함께 자라며 타이머와 할 일을 챙기는 데스크톱 펫입니다. 제품 이름은 **My Nubidal**이며, 현재 설치 파일의 앱 이름은 `누비달.app`입니다.
 
@@ -10,6 +10,7 @@ My Nubidal은 화면 위에서 함께 자라며 타이머와 할 일을 챙기�
 
 - [설치 조건](#read-section-1)
 - [기존 앱·자료가 있는 경우](#read-section-2)
+- [기존 펫을 유지하며 업데이트하기](#existing-user-update)
 - [AI에게 부탁하기](#read-section-3)
 - [직접 설치하기](#read-section-4)
 - [AI용 실행 절차](#read-section-5)
@@ -27,11 +28,11 @@ My Nubidal은 화면 위에서 함께 자라며 타이머와 할 일을 챙기�
 ### 운영체제
 
 - macOS 26 이상을 대상으로 빌드합니다.
-- v0.1.2 로컬 검사는 macOS 27.2.1에서 진행했으며 macOS 26과 다른 Mac에서의 첫 설치는 별도 확인이 필요합니다.
+- v0.1.3 로컬 검사는 macOS 27.2.1에서 진행했으며 macOS 26과 다른 Mac에서의 첫 설치는 별도 확인이 필요합니다.
 
 ### 설치 파일
 
-- `nubidal-0.1.2-macos-arm64.zip`과 `SHA256SUMS.txt`
+- `nubidal-0.1.3-macos-arm64.zip`과 `SHA256SUMS.txt`
 
 ### 설치 위치
 
@@ -56,11 +57,41 @@ Apple Developer ID 서명과 Apple 공증(배포 파일을 Apple이 검사하는
 <a id="read-section-2"></a>
 ## 기존 앱·자료가 있는 경우
 
-이 파일은 **첫 설치 전용**이며 자동 업데이트 도구가 아닙니다. 설치 도구는 설치 위치의 기존 앱을 검사하지만 `~/Library/Application Support/Nubidal/data`의 존재는 검사하지 않습니다.
+`install-mac.command`는 **첫 설치 전용**입니다. 기존 공개 앱을 업데이트할 때는 아래 「기존 펫을 유지하며 업데이트하기」의 `업데이트.command`를 사용합니다. 설치 도구는 설치 위치의 기존 앱을 검사하지만 `~/Library/Application Support/Nubidal/data`의 존재는 검사하지 않습니다.
 
 앱만 지우고 자료를 남긴 Mac에서는 실행기가 기존 자료를 읽을 수 있으므로, “설치 도구가 자료까지 자동 차단한다”거나 “언제나 새 알로 시작한다”고 설명하지 않습니다.
 
-아래 직접 설치·AI 설치 모두 앱과 자료를 먼저 확인합니다. 기존 자료가 있으면 삭제·초기화·덮어쓰기를 하지 않고 설치를 멈춰 자료 보존과 갱신 절차를 별도로 확인합니다. 새 코드가 GitHub에 올라가도 기존 설치 앱은 자동으로 바뀌지 않습니다.
+아래 직접 설치·AI 설치 모두 앱과 자료를 먼저 확인합니다. 기존 자료가 있으면 삭제·초기화·덮어쓰기를 하지 않고 첫 설치를 멈춥니다. 기존 공개 앱과 자료가 함께 있으면 아래 업데이트 절차로 진행하고, 앱 없이 자료만 남았거나 개인용 설치본이면 별도 복구 절차를 확인합니다. 새 코드가 GitHub에 올라가도 기존 설치 앱은 자동으로 바뀌지 않습니다.
+
+<a id="existing-user-update"></a>
+## 기존 펫을 유지하며 업데이트하기
+
+**v0.1.3부터 기존 펫을 보존하는 업데이트 도구를 제공합니다.** v0.1.0·v0.1.1·v0.1.2 공개 배포판 사용자는 새 v0.1.3 ZIP의 도구로 업데이트합니다. 이전 ZIP에 다른 곳의 도구를 붙여 사용하지 마세요.
+
+1. 공식 Release의 새 ZIP과 검증값을 받아 확인한 뒤 압축을 풉니다. 실행 중인 누비달은 메뉴의 **누비달 종료**로 완전히 종료합니다. 업데이트가 끝날 때까지 다시 열지 않습니다.
+2. 압축을 푼 폴더에서 **업데이트.command**를 엽니다. Terminal에 기존 버전과 새 버전, 설치 위치가 표시됩니다. macOS의 보안 확인이 나타나면 이 문서의 「첫 실행이 차단될 때」를 따릅니다.
+3. 표시된 앱이 맞으면 `y`를 입력하고 Return을 누릅니다. Return만 누르면 취소합니다. 백업·새 앱 확인·교체 진행과 완료 결과를 순서대로 표시합니다.
+4. 완료 후 기존 위치의 누비달을 열고 **기존 펫·이름·성장 단계**와 일정이 이어지는지 확인합니다. 앱은 자동 실행하지 않습니다.
+
+Node.js나 개발 도구를 따로 설치할 필요가 없습니다. 홈 폴더의 Applications와 공용 응용 프로그램에서 공개 배포용 누비달을 찾습니다. 두 곳에 각각 있으면 자동 선택하지 않습니다. 개인용·자료 위치가 다른 앱, 더 오래된 버전, 실행 중이거나 자료를 확인하지 못한 경우에는 교체를 중단합니다. 같은 버전이면 변경하지 않습니다.
+
+**보존 범위:** `~/Library/Application Support/Nubidal/data`는 제자리에서 그대로 유지합니다. 이전 앱과 자료 사본은 설치 폴더의 `누비달 업데이트 백업/날짜-고유값/`에 보관하고 서로 일치하는지 검사합니다. 백업에는 일정·설정·기존 사본 이력뿐 아니라 이 기기의 인증 파일도 들어갈 수 있으므로 **공유·업로드하지 마세요.** 백업 폴더는 본인만 열 수 있도록 만들며 자동 삭제하지 않습니다. 실행 중에만 쓰는 `SingletonCookie`·`SingletonSocket` 연결은 사본에서 제외합니다. 원본의 해당 파일은 건드리지 않습니다.
+
+교체 중 오류가 나면 이전 앱을 원래 위치로 되돌립니다. 자동 복구도 실패하거나 중단된 업데이트 잠금이 남으면 앱을 실행하지 말고 표시된 백업의 `recovery.txt`를 확인합니다. 실패한 앱과 미완료 사본은 보존하고 성공으로 표시하지 않습니다. 새 앱을 실행한 뒤 이전 버전으로 돌아가야 한다면 현재 자료도 별도로 보관하고 **이전 앱과 그때의 data를 함께 복구**해야 합니다. 구버전 앱만 현재 자료에 연결하지 마세요.
+
+AI가 사용자의 업데이트 요청을 받은 경우에도 이 절차를 따릅니다. 검사만 할 때는 다음 명령을 압축을 푼 폴더에서 실행합니다. `--check`는 백업·교체를 하지 않습니다.
+
+```bash
+bash './업데이트.command' --check
+```
+
+검사 통과와 사용자의 업데이트 승인이 있으면 같은 폴더에서 다음 명령으로 진행할 수 있습니다.
+
+```bash
+bash './업데이트.command' --apply --yes
+```
+
+여러 설치본 중 사용자가 선택한 앱은 `--app '/절대경로/누비달.app'`으로 지정할 수 있습니다. 관리자 권한을 요청하거나 권한을 임의로 바꾸지 않습니다. 쓰기 권한이 없으면 중단합니다. 앱 내 자동 다운로드·자동 업데이트 기능과는 다릅니다.
 
 <a id="read-section-3"></a>
 ## AI에게 부탁하기
@@ -74,8 +105,8 @@ Apple Developer ID 서명과 Apple 공증(배포 파일을 Apple이 검사하는
 <a id="read-section-4"></a>
 ## 직접 설치하기
 
-1. [공식 Releases](https://github.com/SoulJ-K/my-nubidal/releases)를 엽니다. `v0.1.2`에 설치 파일이 없다면 배포 대기 상태이므로 중단합니다. GitHub가 자동으로 제공하는 `Source code` 압축 파일은 설치 앱이 아닙니다.
-2. `nubidal-0.1.2-macos-arm64.zip`을 받아 압축을 풉니다. 같은 Release의 `SHA256SUMS.txt`로 파일 검증을 AI에게 부탁할 수 있습니다.
+1. [공식 Releases](https://github.com/SoulJ-K/my-nubidal/releases)를 엽니다. `v0.1.3`에 설치 파일이 없다면 배포 대기 상태이므로 중단합니다. GitHub가 자동으로 제공하는 `Source code` 압축 파일은 설치 앱이 아닙니다.
+2. `nubidal-0.1.3-macos-arm64.zip`을 받아 압축을 풉니다. 같은 Release의 `SHA256SUMS.txt`로 파일 검증을 AI에게 부탁할 수 있습니다.
 3. Finder에서 **홈 폴더의 Applications**와 컴퓨터의 응용 프로그램(`/Applications`)에 `누비달.app`이 있는지 확인합니다.
 
     이어 **이동 → 폴더로 이동**에서 `~/Library/Application Support/Nubidal/data`를 입력해 기존 자료 위치가 있는지도 확인합니다.
@@ -116,10 +147,10 @@ Apple Developer ID 서명과 Apple 공증(배포 파일을 Apple이 검사하는
 nubidal_download_dir="$(mktemp -d "${TMPDIR:-/tmp}/nubidal-install.XXXXXX")"
 cd "$nubidal_download_dir"
 curl --fail --location --proto '=https' --tlsv1.2 \
-  'https://github.com/SoulJ-K/my-nubidal/releases/download/v0.1.2/nubidal-0.1.2-macos-arm64.zip' \
-  --output 'nubidal-0.1.2-macos-arm64.zip'
+  'https://github.com/SoulJ-K/my-nubidal/releases/download/v0.1.3/nubidal-0.1.3-macos-arm64.zip' \
+  --output 'nubidal-0.1.3-macos-arm64.zip'
 curl --fail --location --proto '=https' --tlsv1.2 \
-  'https://github.com/SoulJ-K/my-nubidal/releases/download/v0.1.2/SHA256SUMS.txt' \
+  'https://github.com/SoulJ-K/my-nubidal/releases/download/v0.1.3/SHA256SUMS.txt' \
   --output 'SHA256SUMS.txt'
 shasum -a 256 -c SHA256SUMS.txt
 ```
@@ -129,14 +160,14 @@ shasum -a 256 -c SHA256SUMS.txt
 4. 성공한 압축 파일을 새 폴더에 풀고 설치 전 검사를 실행합니다.
 
 ```bash
-ditto -x -k 'nubidal-0.1.2-macos-arm64.zip' "$nubidal_download_dir/unpacked"
-bash "$nubidal_download_dir/unpacked/nubidal-0.1.2-macos-arm64/install-mac.command" --check
+ditto -x -k 'nubidal-0.1.3-macos-arm64.zip' "$nubidal_download_dir/unpacked"
+bash "$nubidal_download_dir/unpacked/nubidal-0.1.3-macos-arm64/install-mac.command" --check
 ```
 
 5. 검사 통과 후 같은 도구를 `--install`로 실행합니다. 앱 파일만 복사하고 자동 실행하지 않습니다. 관리자 권한을 요청하지 않습니다.
 
 ```bash
-bash "$nubidal_download_dir/unpacked/nubidal-0.1.2-macos-arm64/install-mac.command" --install
+bash "$nubidal_download_dir/unpacked/nubidal-0.1.3-macos-arm64/install-mac.command" --install
 ```
 
 6. 설치된 앱의 존재와 `codesign --verify --deep --strict "$HOME/Applications/누비달.app"` 결과를 확인합니다. 사용자에게 Finder에서 앱을 열도록 안내합니다. 새 알이 실제로 보였는지 확인하기 전에는 실행 완료라고 말하지 않습니다.
@@ -169,4 +200,4 @@ bash "$nubidal_download_dir/unpacked/nubidal-0.1.2-macos-arm64/install-mac.comma
 
 이 문서와 설치 파일은 `SoulJ-K/my-nubidal`의 공식 Releases에서 제공합니다. 설치 파일은 로컬에서 검증했으며, 다른 Mac에서의 첫 실행·보안 확인·권한과 장기 사용은 별도 확인이 필요합니다. 새 알이 실제로 보이는지 확인한 뒤에만 설치·실행 완료라고 판단합니다.
 
-v0.1.2에는 식사 간격(아기 30분·어린이 3시간·성체 8시간), 배고플 때 계속 줄 수 있는 먹이, 성장 단계에 맞는 메뉴와 성체 몸통·눈 조정이 포함됩니다. 간식은 유지합니다. 설치 도구는 기존 버전과 같은 첫 설치 전용이며, 이전 배포 파일은 보존합니다.
+v0.1.3에는 식사 간격(아기 30분·어린이 3시간·성체 8시간), 배고플 때 계속 줄 수 있는 먹이, 성장 단계에 맞는 메뉴와 성체 몸통·눈 조정이 포함됩니다. 간식은 유지합니다. 기존 공개 앱은 새로 포함된 `업데이트.command`로 펫 자료·설정과 이전 앱을 백업한 뒤 갱신합니다. `install-mac.command`는 첫 설치 전용이며, 이전 배포 파일은 보존합니다.
