@@ -199,7 +199,7 @@ app.whenReady().then(async () => {
   autoTick();
   assert.equal(scene.busy(), false, 'a deferred invite never automatically reopens');
   assert.equal(scene.click(true), false);
-  assert.equal(scene.menuLabel(), '성체 성장 함께 보기');
+  assert.equal(scene.menuLabel(), '성체로 성장하기');
   assert.equal(scene.open(), true);
   assert.equal(nativeFocus, 1, 'the explicit menu path may focus the card');
   await until(async () => await data('growthCard') === 'adult-confirm');

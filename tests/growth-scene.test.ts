@@ -157,9 +157,9 @@ test('the existing introduction consumes the AI notice only after a current, vis
     assert.equal(scene.click(true), false);
     assert.equal(scene.menuLabel(), null, 'a completed child scene has no growth menu before adult readiness');
     at += ADULT_GROWTH_MS;
-    assert.equal(scene.menuLabel(), '성체 성장 함께 보기');
+    assert.equal(scene.menuLabel(), '성체로 성장하기');
     state = inviteAdult(state, at);
-    assert.equal(scene.menuLabel(), '성체 성장 함께 보기', 'an invitation alone is not a started growth scene');
+    assert.equal(scene.menuLabel(), '성체로 성장하기', 'an invitation alone is not a started growth scene');
     state = becomeAdult(state, at);
     assert.equal(scene.menuLabel(), null, 'adult completion removes growth menus');
     state = { ...state, scene: 'met' };
