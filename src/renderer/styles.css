@@ -290,6 +290,10 @@ html[data-child-snooze] main > :not(#snooze-body) { visibility: hidden; }
   #egg.baby-idle[data-growth-scene] .shell, #egg.baby-idle[data-growth-scene] #emotion-orb { transition: none; }
 }
 
+/* Adult: reduce overall fullness while keeping a round silhouette and the same baseline. */
+#egg.baby-idle[data-growth=adult] .shell { width: 54px; height: 52px; margin: 40px 0 0 25px; }
+#egg.baby-idle[data-growth=adult] .child-face { left: -5px; }
+#egg.baby-idle[data-growth=adult] .child-eyes { scale: .85; transform-box: fill-box; transform-origin: center; }
 #egg .adult-tuft { display: none; }
 #egg[data-growth=adult] .adult-tuft { display: block; }
 #growth-status { position: absolute; bottom: 4px; left: 6px; z-index: 5; margin: 0; padding: 5px 8px;
