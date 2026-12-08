@@ -129,7 +129,7 @@ test('real tray menus show only the current stage guide and never restore comple
       assert.equal(labels.filter(label => /^알 .*안내/.test(label)).length, stage === 'egg' ? 1 : 0, `${stage}: egg guide`);
       assert.equal(labels.filter(label => /^아기 .*안내/.test(label)).length, stage === 'baby' ? 1 : 0, `${stage}: baby guide`);
       assert.equal(labels.filter(label => /^어린이 안내/.test(label)).length, stage === 'child' ? 1 : 0, `${stage}: child guide`);
-      assert.equal(labels.includes('성체 성장 함께 보기'), stage === 'child');
+      assert.equal(labels.includes('성체로 성장하기'), stage === 'child');
       assert.equal(labels.includes('성체 성장 이어보기'), false);
       if (stage === 'adult') {
         assert.equal(labels.some(label => /성장/.test(label)), false);
