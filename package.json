@@ -1,6 +1,6 @@
 {
   "name": "my-nubidal",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "함께 자라고, 해야 할 일을 챙겨주는 macOS 데스크톱 비서 펫",
   "main": "dist/src/main/index.js",
