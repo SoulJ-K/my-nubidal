@@ -5,11 +5,13 @@ import { latestOccurrenceAtOrBefore, nextAfterOccurrence, nextOccurrence, occurr
 import { joinEndTime, parseSchedule } from './time-parser';
 import { calendarDirective } from '../shared/apple-calendar';
 import type { PageTarget } from '../shared/page-link';
+import { linksFromSnapshot } from '../shared/bundle-links';
 import type { RepeatPreview } from '../shared/assistant-panel';
 
 /** OS integration supplies this separately; requesting delivery never implies visibility. */
 export type NotifySchedule = (item: ScheduleRecord, report: (state: SystemDelivery) => void) => void;
 export interface ReminderOptions {
+  openRepeatPage?: (url: string) => Promise<void>;
   /** Called once per rule when a restart found more than one missed occurrence; only the latest is announced. */
   onSkippedOccurrences?: (recurrenceId: string, skipped: number) => void;
   /** True after the child scene: the parser fills or asks for a missing time (D-091 ①). */
@@ -349,6 +351,20 @@ export class ReminderService {
   }
   acknowledge(id: string): void { this.store.acknowledge(id); this.changed(); }
   displayed(id: string): void { this.store.displayed(id); }
+  private openRepeatPages(row: ScheduleRecord): void {
+    const open = this.options.openRepeatPage;
+    if (!open || !row.recurrence || (!row.hasPage && !row.bundleLinkCount)) return;
+    // A browser error must not interrupt the notice or the other pages in the bundle.
+    const failed = () => console.error('반복 일정 웹페이지 열기 실패: REPEAT_PAGE_OPEN_FAILED');
+    try {
+      const item = this.pageItem(row);
+      if (!item) return;
+      for (const link of linksFromSnapshot(item)) {
+        if (link.kind !== 'web') continue;
+        try { void open(link.url).catch(failed); } catch { failed(); }
+      }
+    } catch { failed(); }
+  }
   // v0.1 implementation assumption: a calendar promise follows the saved instant,
   // including wall-clock corrections; changing the display time zone does not reinterpret it.
   tick(): void {
@@ -364,6 +380,8 @@ export class ReminderService {
         return true;
       }) : this.store.due(row.id, reason, row.dueAt);
       if (!due) continue;
+      // Only the committed pending → due transition can launch pages. Recovery and snoozes never replay it.
+      if (reason === 'on-time') this.openRepeatPages(row);
       this.changed();
       if (!this.notify) continue; // Explicit app-only integration: never claim an OS request.
       this.store.delivery(row.id, 'requested');

@@ -97,6 +97,46 @@ test('baby single links survive and the child can combine verified apps and webs
   assert.deepEqual(read(restarted.panel, target).links, []);
 });
 
+test('a live repeat opens only its current websites once, even without system notifications', t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'jarvis-repeat-pages-'));
+  let now = base;
+  const opened: string[] = [];
+  const start = () => new ReminderService(new ScheduleRepository(dir), () => now, undefined, () => {}, {
+    openRepeatPage: async url => { opened.push(url); },
+  });
+  let service = start();
+  t.after(() => { service.dispose(); rmSync(dir, { recursive: true, force: true }); });
+  const next = () => service.views().find(row => row.recurrence && row.status === 'pending')!;
+  assert.ok(service.preview('once', '오늘 오후 5시 자료 확인 알람').ok && service.confirm('once').ok);
+  assert.ok(service.pageItem({ kind: 'alarm', id: 'once' })?.save(nextPage));
+  assert.ok(service.preview('daily', '매일 오후 5시 자료 확인 리마인더').ok && service.confirm('daily').ok);
+  assert.ok(service.pageItem(next())?.save(page));
+  service.dispose();
+  service = start();
+  now = next().dueAt;
+  service.tick();
+  service.tick();
+  assert.deepEqual(opened, [page]);
+  assert.ok(service.pageItem(next())?.saveBundle(JSON.stringify([
+    { kind: 'web', url: nextPage }, { kind: 'app', stored }, { kind: 'web', url: page },
+  ])));
+  assert.ok(service.cancel(next().id).ok);
+  now = next().dueAt + 500;
+  service.tick();
+  assert.deepEqual(opened, [page, nextPage, page]);
+  now = next().dueAt + 60_000;
+  service.tick();
+  now = next().dueAt;
+  service.dispose();
+  service = start();
+  service.tick();
+  assert.ok(service.records().some(row => row.reason === 'recovered'));
+  assert.ok(service.pageItem(next())?.saveBundle(null));
+  now = next().dueAt;
+  service.tick();
+  assert.deepEqual(opened, [page, nextPage, page], 'late, recovered and unlinked rounds do not launch pages');
+});
+
 test('old schedule schema, repeated scope, one-time move and rollback retain the correct bundle', t => {
   const work = workspace(t);
   const oldDb = new DatabaseSync(scheduleDatabasePath(work.dir));

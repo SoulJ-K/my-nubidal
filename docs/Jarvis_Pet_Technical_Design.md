@@ -133,7 +133,9 @@ Electron으로 데스크톱 창과 운영체제 기능을 연결하고, TypeScri
 
 **주요 구현:** [앱 확인](../src/main/installed-app.ts), [묶음 실행](../src/main/bundle-links.ts)
 
-**관련 검사:** [앱](../tests/app-link.test.ts), [웹](../tests/page-link.test.ts), [묶음](../tests/bundle-links.test.ts)
+[반복 일정 처리](../src/assistant/reminders.ts)는 대기 중인 회차를 알림 상태로 저장한 직후, 기존 정시 기준(예정 시각부터 2초 이내)에 해당하면 단일 연결과 묶음에서 검증된 웹주소만 전달한다. [앱](../src/main/app.ts)은 펫 숨김과 관계없이 화면 잠금 중이 아닐 때 기본 브라우저에 열기를 요청한다. 재알림·복구는 이 경로를 거치지 않으며 웹페이지 열기 실패와 알림 전달 결과는 독립적이다.
+
+**관련 검사:** [앱](../tests/app-link.test.ts), [웹](../tests/page-link.test.ts), [묶음·반복 자동 열기](../tests/bundle-links.test.ts), [숨김 중 알림과 재알림](../tests/pet-visibility-smoke.ts)
 
 ### 메모·가르친 조회 표현
 
