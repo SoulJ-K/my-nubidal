@@ -106,7 +106,10 @@
 <dialog id="page-editor" aria-labelledby="page-title">
 <form id="page-form">
 <h2 id="page-title">페이지 연결</h2><p id="page-item"></p>
-<p id="page-scope" class="detail" hidden>모든 회차에 연결돼요. 펫을 숨겨도 정시에 알림이 울리면 이 페이지가 자동으로 열려요.</p>
+<div id="page-scope" class="repeat-pages" hidden>
+<label><input id="page-auto-open" type="checkbox">알림이 울리면 웹페이지 자동 열기</label>
+<p class="detail">모든 회차에 적용돼요. 켜 두면 펫을 숨겨도 열려요.</p>
+</div>
 <label for="page-url">웹주소</label><input id="page-url" type="text" inputmode="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://example.com" aria-describedby="page-error">
 <p id="page-error" role="alert" aria-atomic="true"></p>
 <div class="actions"><button id="page-save" type="submit">저장</button><button id="page-remove" class="secondary" type="button" hidden>연결 해제</button><button id="page-close" class="secondary" type="button">닫기</button></div>
@@ -115,7 +118,10 @@
 <dialog id="bundle-editor" aria-labelledby="bundle-title">
 <form id="bundle-form">
 <h2 id="bundle-title">앱·웹 연결 관리</h2><p id="bundle-item"></p>
-<p id="bundle-scope" class="detail" hidden>연결 변경은 모든 회차에 적용돼요. 펫을 숨겨도 정시에 알림이 울리면 웹페이지만 자동으로 열려요.</p>
+<div id="bundle-scope" class="repeat-pages" hidden>
+<label><input id="bundle-auto-open" type="checkbox">알림이 울리면 웹페이지 자동 열기</label>
+<p class="detail">모든 회차에 바로 적용돼요. 켜 두면 펫을 숨겨도 웹페이지만 열려요.</p>
+</div>
 <p id="bundle-count" class="detail"></p>
 <ul id="bundle-items"></ul>
 <label for="bundle-url">추가할 웹주소</label>

@@ -4,6 +4,7 @@
   const result = document.querySelector<HTMLElement>('#card-result')!;
   const form = document.querySelector<HTMLFormElement>('#later-form')!;
   const answers = document.querySelector<HTMLElement>('#answers')!;
+  const reopen = document.querySelector<HTMLButtonElement>('#reopen-pages')!;
   const undo = document.querySelector<HTMLButtonElement>('#undo')!;
   const proposal = document.querySelector<HTMLElement>('#proposal')!;
   const explanation = document.querySelector<HTMLElement>('#move-explanation')!;
@@ -25,6 +26,9 @@
         moveForm.hidden = true; moveForm.reset(); moveConfirm.hidden = true; moveAt = null;
       }
       card = next;
+      reopen.hidden = !card?.repeatPageCount || card.completed;
+      reopen.textContent = card?.repeatPageCount && card.repeatPageCount > 1
+        ? `웹페이지 다시 열기 · ${card.repeatPageCount}개` : '웹페이지 다시 열기';
       if (!card) return;
       document.body.dataset.round = String(card.round);
       title.textContent = card.title;
@@ -56,7 +60,7 @@
       undo.hidden = !card.completed || !card.undoUntil || card.undoUntil <= Date.now();
     } catch { result.textContent = '상태를 읽지 못했어요. 잠시 후 다시 확인해 주세요.'; }
   };
-  async function action(type: 'done' | 'undo' | 'cancel' | 'later', delayMs?: number) {
+  async function action(type: 'done' | 'undo' | 'cancel' | 'later' | 'reopen-pages', delayMs?: number) {
     if (!card || busy) return;
     busy = true;
     const snapshot = card;
@@ -64,10 +68,11 @@
     try {
       const reply = await window.assistantPanel.action(type === 'later' ?
         { type, kind: snapshot.kind, id: snapshot.id, round: snapshot.round, delayMs: delayMs! } : { type, kind: snapshot.kind, id: snapshot.id, round: snapshot.round });
+      if (card?.id !== snapshot.id || card.kind !== snapshot.kind || card.round !== snapshot.round) return;
       result.textContent = reply.message;
       if (reply.ok) form.hidden = true;
       await refresh();
-    } catch { result.textContent = '저장하지 못했어요. 다시 눌러 주세요.'; }
+    } catch { result.textContent = type === 'reopen-pages' ? '웹페이지를 열지 못했어요.' : '저장하지 못했어요. 다시 눌러 주세요.'; }
     finally { busy = false; document.querySelectorAll<HTMLButtonElement>('button').forEach(button => button.disabled = false); }
   }
   // Answers to the suggestion. The typed time is read by the main process and shown back before anything moves.
@@ -110,6 +115,7 @@
   };
   moveConfirm.onclick = () => { if (moveAt !== null) void propose({ type: 'move', at: moveAt }); };
   document.querySelector<HTMLButtonElement>('#done')!.onclick = () => { void action('done'); };
+  reopen.onclick = () => { void action('reopen-pages'); };
   undo.onclick = () => { void action('undo'); };
   document.querySelector<HTMLButtonElement>('#cancel')!.onclick = () => { void action('cancel'); };
   document.querySelector<HTMLButtonElement>('#later')!.onclick = () => { form.hidden = false; answers.hidden = true; proposal.hidden = true; };

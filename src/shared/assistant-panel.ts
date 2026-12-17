@@ -28,6 +28,7 @@ export interface PanelItem {
 }
 export interface ResultCard {
   id: string; kind: ItemKind; title: string; round: number; count: number;
+  repeatPageCount?: number;
   undoUntil: number | null; completed: boolean;
   /** The child's 「아예 다른 때로 옮길까요?」 (D-089), with tomorrow at the item's own time already worked out. */
   proposal?: { tomorrowAt: number; tomorrowLabel: string } | null;
@@ -46,6 +47,7 @@ export interface PanelReply {
 export type PanelAction = { kind: ItemKind; id: string; round?: number } & (
   { type: 'ack' | 'cancel' | 'done' | 'undo' | 'pause' | 'resume' | 'restart' } |
   { type: 'later'; delayMs: number } |
+  { type: 'reopen-pages'; round: number } |
   { type: 'menu'; mode: TimerMenu; replace?: boolean } |
   { type: 'stop-repeat'; recurrenceId: string } |
   { type: 'repeat-time-preview'; dueAt: number; clock: string; scope: RepeatTimeScope } |

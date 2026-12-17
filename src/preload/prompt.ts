@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('appPanel', {
 contextBridge.exposeInMainWorld('bundlePanel', {
   read: ({ kind, id }) => ipcRenderer.invoke('bundle-link:read', kind, id),
   addWeb: ({ kind, id }, revision, url) => ipcRenderer.invoke('bundle-link:add-web', kind, id, revision, url),
+  setAutoOpen: ({ kind, id }, revision, enabled) => ipcRenderer.invoke('bundle-link:auto-open', kind, id, revision, enabled),
   chooseApp: ({ kind, id }, revision, replace) => ipcRenderer.invoke('bundle-link:choose-app', kind, id, revision, replace ?? null),
   remove: ({ kind, id }, revision, index) => ipcRenderer.invoke('bundle-link:remove', kind, id, revision, index),
   open: ({ kind, id }) => ipcRenderer.invoke('bundle-link:open', kind, id),
@@ -36,7 +37,7 @@ contextBridge.exposeInMainWorld('bundlePanel', {
 
 contextBridge.exposeInMainWorld('pagePanel', {
   read: ({ kind, id }: PageTarget) => ipcRenderer.invoke('page:read', kind, id),
-  save: ({ kind, id }: PageTarget, url: string | null) => ipcRenderer.invoke('page:save', kind, id, url),
+  save: ({ kind, id }: PageTarget, url: string | null, autoOpen?: boolean) => ipcRenderer.invoke('page:save', kind, id, url, autoOpen),
   open: ({ kind, id }: PageTarget) => ipcRenderer.invoke('page:open', kind, id),
 });
 contextBridge.exposeInMainWorld('timerPanel', {

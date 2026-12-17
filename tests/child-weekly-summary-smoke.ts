@@ -285,6 +285,16 @@ app.whenReady().then(async () => {
   await run("document.activeElement.querySelector('[data-bundle-open], .page-actions button').click()");
   await waitFor(`Array.from(${article(repeatKey)}.querySelectorAll('.page-status')).some(status => status.textContent.includes('요청했어요'))`);
   assert.deepEqual(opened, expectedOpens);
+  if (process.platform === 'darwin') {
+    await run(`${article(repeatKey)}.querySelector('[data-bundle-manage]').click()`);
+    await waitFor(`document.querySelector('#bundle-editor').open && document.querySelector('#bundle-auto-open').checked`);
+    await run("document.querySelector('#bundle-auto-open').click()");
+    await waitFor(`document.querySelector('#bundle-status').textContent.includes('껐어요')`);
+    assert.equal(fixture.controller.readBundle(target)?.details.autoOpen, false);
+    await capture('repeat-web-off');
+    await run("document.querySelector('#bundle-close').click()");
+    assert.deepEqual(opened, expectedOpens);
+  }
   const edit = schedules.previewRepeatTime({ ...target, dueAt: repeat.dueAt, clock: '09:15', scope: 'once' });
   assert.ok(edit.ok);
   assert.equal(schedules.changeRepeatTime(edit.plan).ok, true);
@@ -331,6 +341,14 @@ app.whenReady().then(async () => {
   await clickJump(`${nextRepeat.kind}:${nextRepeat.id}`);
   await focused(`${nextRepeat.kind}:${nextRepeat.id}`, 'timers');
   await capture('12-weekly-next-occurrence');
+  if (process.platform === 'darwin') {
+    await run("document.activeElement.querySelector('[data-bundle-manage]').click()");
+    await waitFor("document.querySelector('#bundle-editor').open");
+    assert.equal(await run("document.querySelector('#bundle-auto-open').checked"), false, 'next occurrence keeps the setting');
+    await run("document.querySelector('#bundle-close').click()");
+  }
+  await run('window.timerPanel.close()');
+  await waitFor("document.querySelector('#today-summary').hidden");
 
   clearTimeout(timeout);
   console.log('PASS hidden current-week card: empty, outside dates, midnight, tie, read failures and recovery, next week unchanged');

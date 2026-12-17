@@ -25,14 +25,13 @@ const appPath = '/Applications/Sample Editor.app';
 const stored = JSON.stringify({ path: appPath, bundleId: 'test.jarvis.editor', signer: 'team:TEST123456',
   version: '00000000-0000-4000-8000-000000000001' });
 
-function workspace(t: test.TestContext) {
+function workspace(t: test.TestContext, now = () => base, openRepeatPage?: (url: string) => Promise<void>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'jarvis-bundle-links-'));
   const age = { stage: 'baby' as 'egg' | 'baby', child: true };
   const start = () => {
-    const now = () => base;
     const timers = new TimerService(new TimerRepository(dir), { wall: now, monotonic: now }, () => {}, () => {});
     const followups = new FollowupService(new FollowupRepository(dir), now);
-    const schedules = new ReminderService(new ScheduleRepository(dir), now, undefined, () => {}, { child: () => age.child });
+    const schedules = new ReminderService(new ScheduleRepository(dir), now, undefined, () => {}, { child: () => age.child, openRepeatPage });
     const tasks = new TaskService(dir, now, () => age.stage === 'baby', () => {}, () => age.child);
     const panel = new PanelController(timers, schedules, followups, () => age.stage, () => {}, async () => ({ ok: true, message: '' }), now);
     panel.useTasks(tasks);
@@ -121,10 +120,10 @@ test('a live repeat opens only its current websites once, even without system no
     { kind: 'web', url: nextPage }, { kind: 'app', stored }, { kind: 'web', url: page },
   ])));
   assert.ok(service.cancel(next().id).ok);
-  now = next().dueAt + 500;
+  now = next().dueAt + 60_000;
   service.tick();
   assert.deepEqual(opened, [page, nextPage, page]);
-  now = next().dueAt + 60_000;
+  now = next().dueAt + 60_001;
   service.tick();
   now = next().dueAt;
   service.dispose();
@@ -137,10 +136,52 @@ test('a live repeat opens only its current websites once, even without system no
   assert.deepEqual(opened, [page, nextPage, page], 'late, recovered and unlinked rounds do not launch pages');
 });
 
+test('manual opening is per repeat, survives growth and restart, and never answers the card', async t => {
+  let now = base;
+  const opened: string[] = [];
+  const work = workspace(t, () => now, async url => { opened.push(url); });
+  work.age.child = false;
+  const first = work.current;
+  for (const id of ['a', 'b']) {
+    assert.ok(first.schedules.preview(id, '매일 오후 5시 자료 확인 알람').ok && first.schedules.confirm(id).ok);
+  }
+  const pending = (id: string) => work.current.schedules.views().find(r => r.status === 'pending' && r.recurrence?.id === id)!;
+  const a = pending('a');
+  assert.ok(first.panel.savePage(a, page, false).ok);
+  assert.ok(first.panel.savePage(pending('b'), nextPage).ok);
+  work.age.child = true;
+  const { panel, schedules } = work.reopen();
+  const update = (change: Parameters<PanelController['changeBundle']>[2]) =>
+    panel.changeBundle(a, read(panel, a).details.revision, change);
+  assert.equal(read(panel, a).details.autoOpen, false);
+  assert.ok(update({ app: stored }).ok);
+  assert.ok(update({ web: nextPage }).ok);
+  now = a.dueAt;
+  schedules.tick();
+  assert.deepEqual(opened, [nextPage], 'same title, independent rule');
+  assert.ok(panel.acknowledge(a));
+  const before = panel.state().card!;
+  assert.equal(before.repeatPageCount, 2);
+  const action = { type: 'reopen-pages', kind: a.kind, id: a.id, round: 0 } as const;
+  assert.ok((await panel.action(action)).ok);
+  assert.deepEqual(opened, [nextPage, page, nextPage]);
+  assert.deepEqual(panel.state().card, before);
+  const old = read(panel, a).details.revision;
+  assert.ok(update({ autoOpen: true }).ok);
+  assert.equal(panel.changeBundle(a, old, { autoOpen: false }).ok, false);
+  assert.equal(read(panel, pending('a')).details.autoOpen, true);
+  assert.ok((await panel.action({ ...action, type: 'done' })).ok);
+  assert.equal((await panel.action(action)).ok, false);
+  assert.ok(schedules.stopRecurrence('b').ok);
+  now = pending('a').dueAt;
+  schedules.tick();
+  assert.deepEqual(opened, [nextPage, page, nextPage, page, nextPage]);
+});
+
 test('old schedule schema, repeated scope, one-time move and rollback retain the correct bundle', t => {
   const work = workspace(t);
   const oldDb = new DatabaseSync(scheduleDatabasePath(work.dir));
-  oldDb.exec('DROP TABLE schedule_link_bundles');
+  oldDb.exec('DROP TABLE schedule_link_bundles; DROP TABLE manual_repeat_pages');
   oldDb.close();
   const { panel, schedules } = work.reopen();
   assert.ok(schedules.preview('one', '오늘 오후 1시 자료 확인 알람').ok && schedules.confirm('one').ok);

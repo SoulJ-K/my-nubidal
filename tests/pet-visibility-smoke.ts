@@ -157,6 +157,14 @@ startJarvis({ notifySchedule: (_item, report) => report('unsupported'), onFailur
       assert.deepEqual(opened, [page], '카드를 다시 열거나 재알림이 울려도 같은 페이지를 다시 열지 않음');
       assert.equal(await entranceActive(pet), false, '재알림으로 나타날 때 등장 연출 없음');
       await capture('reminder', [pet, card]);
+      const stale = await card.webContents.executeJavaScript('window.assistantPanel.action({type:"reopen-pages",kind:"alarm",id:"a",round:0})');
+      assert.equal(stale.ok, false);
+      const pending = record('a');
+      await until(() => card.webContents.executeJavaScript('document.querySelector("#reopen-pages").offsetHeight > 0'), '재알림 카드의 다시 열기');
+      await card.webContents.executeJavaScript('document.querySelector("#reopen-pages").click()');
+      await until(() => opened.length === 2, '직접 다시 열기');
+      assert.deepEqual(opened, [page, page]);
+      assert.deepEqual(record('a'), pending);
       await card.webContents.executeJavaScript('window.assistantPanel.action({type:"done",kind:"alarm",id:"a",round:1})');
       await until(() => !pet.isVisible(), '재알림 처리 뒤 숨김');
 
@@ -164,6 +172,7 @@ startJarvis({ notifySchedule: (_item, report) => report('unsupported'), onFailur
       await until(async () => pet.isVisible() && card.isVisible() && (await card.webContents.executeJavaScript('window.assistantPanel.read()')).card?.kind === 'timer', '타이머');
       assert.equal(await entranceActive(pet), false, '타이머로 나타날 때 등장 연출 없음');
       await capture('timer', [pet, card]);
+      assert.equal(await card.webContents.executeJavaScript('document.querySelector("#reopen-pages").hidden'), true);
       await card.webContents.executeJavaScript('window.assistantPanel.read().then(v => window.assistantPanel.action({type:"done",kind:"timer",id:v.card.id,round:v.card.round}))');
       await until(() => !pet.isVisible(), '타이머 처리 뒤 숨김');
       assert.equal(new PetVisibilityRepository(directory).read(), true);

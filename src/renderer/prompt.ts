@@ -40,6 +40,8 @@
   const pageEditor = document.querySelector<HTMLDialogElement>('#page-editor')!;
   const pageForm = document.querySelector<HTMLFormElement>('#page-form')!;
   const pageUrl = document.querySelector<HTMLInputElement>('#page-url')!;
+  const pageScope = document.querySelector<HTMLElement>('#page-scope')!;
+  const pageAutoOpen = document.querySelector<HTMLInputElement>('#page-auto-open')!;
   const pageError = document.querySelector<HTMLElement>('#page-error')!;
   const pageSave = document.querySelector<HTMLButtonElement>('#page-save')!;
   const pageRemove = document.querySelector<HTMLButtonElement>('#page-remove')!;
@@ -54,6 +56,7 @@
   const bundleItems = document.querySelector<HTMLUListElement>('#bundle-items')!;
   const bundleCount = document.querySelector<HTMLElement>('#bundle-count')!;
   const bundleUrl = document.querySelector<HTMLInputElement>('#bundle-url')!;
+  const bundleAutoOpen = document.querySelector<HTMLInputElement>('#bundle-auto-open')!;
   const bundleStatus = document.querySelector<HTMLElement>('#bundle-status')!;
   const bundleAddWeb = document.querySelector<HTMLButtonElement>('#bundle-add-web')!;
   const bundleAddApp = document.querySelector<HTMLButtonElement>('#bundle-add-app')!;
@@ -1333,7 +1336,7 @@
   }
   function setPageBusy(value: boolean) {
     pageBusy = value;
-    for (const control of [pageUrl, pageSave, pageRemove, pageClose]) control.disabled = value;
+    for (const control of [pageUrl, pageSave, pageRemove, pageClose, pageAutoOpen]) control.disabled = value;
     pageForm.setAttribute('aria-busy', String(value));
   }
   function closeBundleEditor(restoreFocus = false) {
@@ -1359,6 +1362,7 @@
     const { limit } = details;
     document.querySelector('#bundle-item')!.textContent = details.title;
     document.querySelector<HTMLElement>('#bundle-scope')!.hidden = !details.repeated;
+    bundleAutoOpen.checked = details.autoOpen ?? true;
     bundleCount.textContent = details.links.length ? `연결 ${details.links.length} / ${limit}개` : `연결된 대상이 없어요. 최대 ${limit}개까지 추가할 수 있어요.`;
     bundleItems.replaceChildren(...details.links.map((link, index) => {
       const row = document.createElement('li');
@@ -1388,10 +1392,10 @@
     bundleForm.setAttribute('aria-busy', String(value));
     const full = !!bundleEdit && bundleEdit.details.links.length >= bundleEdit.details.limit;
     for (const control of [bundleUrl, bundleAddWeb, bundleAddApp]) control.disabled = value || full;
-    bundleClose.disabled = value;
+    bundleClose.disabled = bundleAutoOpen.disabled = value;
     for (const control of bundleItems.querySelectorAll('button')) control.disabled = value;
   }
-  async function changeBundle(action: 'addWeb' | 'chooseApp' | 'replaceApp' | 'remove', index = 0) {
+  async function changeBundle(action: 'addWeb' | 'chooseApp' | 'replaceApp' | 'remove' | 'autoOpen', index = 0) {
     const edit = bundleEdit;
     if (!edit || bundleBusy) return;
     setBundleBusy(true);
@@ -1402,6 +1406,7 @@
       const { target, details: { revision } } = edit;
       const api = window.bundlePanel;
       const reply = action === 'addWeb' ? await api.addWeb(target, revision, bundleUrl.value)
+        : action === 'autoOpen' ? await api.setAutoOpen(target, revision, bundleAutoOpen.checked)
         : action === 'remove' ? await api.remove(target, revision, index)
         : await api.chooseApp(target, revision, action === 'replaceApp' ? index : undefined);
       if (bundleEdit !== edit) return;
@@ -1430,15 +1435,17 @@
     } finally {
       if (bundleEdit === edit) {
         setBundleBusy(false);
+        bundleAutoOpen.checked = edit.details.autoOpen ?? true;
         const remove = bundleItems.querySelector<HTMLButtonElement>(`[data-bundle-remove="${Math.min(index, edit.details.links.length - 1)}"]`);
         const replace = bundleItems.querySelector<HTMLButtonElement>(`[data-bundle-replace="${index}"]`);
-        const focus = action === 'chooseApp' ? bundleAddApp : action === 'replaceApp' ? replace ?? bundleUrl
+        const focus = action === 'autoOpen' ? bundleAutoOpen : action === 'chooseApp' ? bundleAddApp : action === 'replaceApp' ? replace ?? bundleUrl
           : action === 'remove' ? remove ?? bundleUrl : bundleUrl;
         (focus.disabled ? bundleClose : focus).focus();
       }
     }
   }
   bundleForm.onsubmit = event => { event.preventDefault(); void changeBundle('addWeb'); };
+  bundleAutoOpen.onchange = () => { void changeBundle('autoOpen'); };
   bundleAddApp.onclick = () => { void changeBundle('chooseApp'); };
   bundleClose.onclick = () => closeBundleEditor(true);
   bundleEditor.oncancel = event => { event.preventDefault(); if (!bundleBusy) closeBundleEditor(true); };
@@ -1548,7 +1555,8 @@
         if (!reply.ok) { showStatus(reply.message, true); return; }
         pageTrigger = edit; pageTarget = target;
         document.querySelector('#page-item')!.textContent = reply.title;
-        document.querySelector<HTMLElement>('#page-scope')!.hidden = !reply.repeated;
+        pageScope.hidden = !reply.repeated;
+        pageAutoOpen.checked = reply.autoOpen ?? true;
         pageUrl.value = reply.url ?? ''; pageRemove.hidden = reply.url === null;
         pageEditor.showModal(); pageUrl.focus();
       } catch { showStatus('페이지 연결을 읽지 못했어요. 다시 시도해 주세요.', true); }
@@ -1598,7 +1606,7 @@
     setPageBusy(true); pageError.textContent = ''; pageUrl.removeAttribute('aria-invalid');
     let failure: import('../shared/page-link').PageReply;
     try {
-      const reply = await window.pagePanel.save(target, url);
+      const reply = await window.pagePanel.save(target, url, pageScope.hidden || url === null ? undefined : pageAutoOpen.checked);
       if (session !== activeSession) return;
       if (reply.ok) {
         closePageEditor();

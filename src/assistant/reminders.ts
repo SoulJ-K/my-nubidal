@@ -8,6 +8,8 @@ import type { PageTarget } from '../shared/page-link';
 import { linksFromSnapshot } from '../shared/bundle-links';
 import type { RepeatPreview } from '../shared/assistant-panel';
 
+const REPEAT_PAGE_WINDOW_MS = 60_000;
+
 /** OS integration supplies this separately; requesting delivery never implies visibility. */
 export type NotifySchedule = (item: ScheduleRecord, report: (state: SystemDelivery) => void) => void;
 export interface ReminderOptions {
@@ -126,9 +128,16 @@ export class ReminderService {
     if (!row) return null;
     const snapshot = { url: this.store.pageUrl(row), appLink: this.store.appLink(row), bundle: this.store.bundle(row) };
     const rule = row.recurrence && this.store.recurrences().find(entry => entry.id === row.recurrence!.id);
-    const linkScope = rule ? [rule.id, rule.status, rule.hour, rule.minute, row.dueAt] : null;
+    const autoOpen = rule ? this.store.autoOpenPages(rule.id) : undefined;
+    const linkScope = rule ? [rule.id, rule.status, rule.hour, rule.minute, row.dueAt, autoOpen] : null;
     return { title: row.content, repeated: row.recurrence !== null, linkScope, ...snapshot,
-      save: (url: string | null) => this.store.setPageUrl(row, url),
+      autoOpen,
+      setAutoOpen: (enabled: boolean) => {
+        if (!rule || rule.status !== 'active') return false;
+        this.store.setAutoOpenPages(rule.id, enabled);
+        return true;
+      },
+      save: (url: string | null, enabled?: boolean) => this.store.setPageUrl(row, url, enabled),
       saveApp: (next: string | null) => this.store.setAppLink(row, next, snapshot.appLink),
       saveBundle: (next: string | null) => this.store.setBundle(row, next, snapshot) };
   }
@@ -351,19 +360,13 @@ export class ReminderService {
   }
   acknowledge(id: string): void { this.store.acknowledge(id); this.changed(); }
   displayed(id: string): void { this.store.displayed(id); }
-  private openRepeatPages(row: ScheduleRecord): void {
+  async openRepeatPages(target: PageTarget, mode: 'automatic' | 'manual'): Promise<boolean> {
     const open = this.options.openRepeatPage;
-    if (!open || !row.recurrence || (!row.hasPage && !row.bundleLinkCount)) return;
-    // A browser error must not interrupt the notice or the other pages in the bundle.
-    const failed = () => console.error('반복 일정 웹페이지 열기 실패: REPEAT_PAGE_OPEN_FAILED');
-    try {
-      const item = this.pageItem(row);
-      if (!item) return;
-      for (const link of linksFromSnapshot(item)) {
-        if (link.kind !== 'web') continue;
-        try { void open(link.url).catch(failed); } catch { failed(); }
-      }
-    } catch { failed(); }
+    const item = this.pageItem(target);
+    if (!open || !item?.repeated || (mode === 'automatic' && !item.autoOpen)) return false;
+    const pages = linksFromSnapshot(item).filter(link => link.kind === 'web');
+    const results = await Promise.allSettled(pages.map(async link => open(link.url)));
+    return results.length > 0 && results.every(result => result.status === 'fulfilled');
   }
   // v0.1 implementation assumption: a calendar promise follows the saved instant,
   // including wall-clock corrections; changing the display time zone does not reinterpret it.
@@ -381,7 +384,9 @@ export class ReminderService {
       }) : this.store.due(row.id, reason, row.dueAt);
       if (!due) continue;
       // Only the committed pending → due transition can launch pages. Recovery and snoozes never replay it.
-      if (reason === 'on-time') this.openRepeatPages(row);
+      if (row.repeatPageCount && now - row.dueAt <= REPEAT_PAGE_WINDOW_MS && this.options.openRepeatPage) {
+        void this.openRepeatPages(row, 'automatic').catch(() => console.error('반복 일정 웹페이지 열기 실패'));
+      }
       this.changed();
       if (!this.notify) continue; // Explicit app-only integration: never claim an OS request.
       this.store.delivery(row.id, 'requested');

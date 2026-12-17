@@ -41,7 +41,7 @@ app.whenReady().then(async () => {
   panels = await createPromptWindows(timers, false, schedules, undefined, {
     ...fixture.assistant, tasks, pages: {
       read: target => controller.readPage(target),
-      save: (target, url) => controller.savePage(target, url),
+      save: (target, url, autoOpen) => controller.savePage(target, url, autoOpen),
     },
   });
   await fixture.loadCard();
@@ -105,6 +105,7 @@ app.whenReady().then(async () => {
   await click(`#timers ${edit('alarm:one')}`);
   await until(editor);
   await shot('02-add-editor', '#page-editor');
+  assert.equal(await run('document.querySelector("#page-scope").hidden'), true);
   await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
   await until(`!${editor} && document.activeElement.dataset.pageEdit === 'alarm:one'`);
   await click(`#timers ${edit('alarm:one')}`);
@@ -131,9 +132,15 @@ app.whenReady().then(async () => {
   await click(`#timers ${edit(`reminder:${repeat.id}`)}`);
   await until(editor);
   assert.equal(await run('document.querySelector("#page-scope").hidden'), false);
+  assert.equal(await run('document.querySelector("#page-auto-open").checked'), true);
+  await click('#page-auto-open');
   await shot('06-repeat-editor', '#page-editor');
   await save('http://example.test/repeat');
   await until(`!${editor}`);
+  await click(`#timers ${edit(`reminder:${repeat.id}`)}`);
+  await until(editor);
+  assert.equal(await run('document.querySelector("#page-auto-open").checked'), false);
+  await click('#page-close');
 
   for (const question of ['오늘은 스케줄 좀 보여줘?', '오늘 뭐 해야 돼?', '오늘은 할 일 목록']) {
     await say(question);

@@ -10,6 +10,8 @@ body.result-card { background:transparent; }
 .result-card button { min-height:34px; padding:6px 8px; border-radius:12px; font-size:12px; line-height:1.4; white-space:nowrap; }
 .result-card button.secondary { border-color:#d5dfd4; background:#f0f4eb; color:#345a4b; }
 .result-card #cancel { border-color:transparent; background:transparent; color:#53665b; }
+.result-card #reopen-pages { width:100%; margin-top:8px; }
+.result-card #answers[hidden] + #reopen-pages { display:none; }
 .result-card #card-count { font-size:11px; margin-bottom:6px; }
 .result-card #card-result { font-size:12px; margin-top:8px; }
 .result-card #card-result:empty { display:none; }

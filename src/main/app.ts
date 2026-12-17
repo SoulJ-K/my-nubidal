@@ -266,7 +266,8 @@ export function startJarvis(options: {
           options.notifySchedule ?? scheduleNotices.notify,()=>refreshAll(),
           { onSkippedOccurrences:(_id,skipped)=>recordPetDiagnostic(`recurrence_missed_skipped:${skipped}`), child:()=>childStage,
             openRepeatPage: async url => {
-              if (!show || quitting || currentStage !== 'baby' || powerMonitor.getSystemIdleState(120) === 'locked') return;
+              if (!show || quitting || currentStage !== 'baby' || powerMonitor.getSystemIdleState(120) === 'locked')
+                throw new Error('REPEAT_PAGE_UNAVAILABLE');
               await shell.openExternal(url);
             } });
       } catch {
@@ -510,7 +511,7 @@ export function startJarvis(options: {
         guide, babyGuide, childGuide,
         ai: { interpreter: ai, toggle: switchAI },
         appleCalendar: appleCalendar && { service: appleCalendar, available: () => state.stage === 'baby' && !hatching && !quitting, child: () => childStage },
-        pages:{read:target=>joined.readPage(target),save:(target,url)=>joined.savePage(target,url)},
+        pages:{read:target=>joined.readPage(target),save:(target,url,autoOpen)=>joined.savePage(target,url,autoOpen)},
         apps:{readApp:target=>joined.readApp(target),saveApp:(target,link,expected)=>joined.saveApp(target,link,expected)},
         bundles:{readBundle:target=>joined.readBundle(target),changeBundle:(target,revision,change)=>joined.changeBundle(target,revision,change)},
         notificationGuidance: { ...createNotificationGuidance(),
