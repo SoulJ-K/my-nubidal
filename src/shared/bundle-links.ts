@@ -5,7 +5,7 @@ export const BUNDLE_LINK_LIMIT = 8;
 export type BundleLink = { kind: 'web'; url: string } | { kind: 'app'; stored: string };
 export type LinkSnapshot = { bundle: string | null; url: string | null; appLink: string | null };
 export type BundleDetails = {
-  ok: true; title: string; repeated: boolean; revision: string; limit: number;
+  ok: true; title: string; repeated: boolean; autoOpen?: boolean; revision: string; limit: number;
   links: { kind: BundleLink['kind']; label: string }[];
 };
 export type BundleFailure = { ok: false; message: string; cancelled?: true; invalidUrl?: true };
@@ -14,6 +14,7 @@ export type BundleReply = BundleFailure | { ok: true; message: string; details: 
 export interface BundlePanelAPI {
   read(target: PageTarget): Promise<BundleDetails | BundleFailure>;
   addWeb(target: PageTarget, revision: string, url: string): Promise<BundleReply>;
+  setAutoOpen(target: PageTarget, revision: string, enabled: boolean): Promise<BundleReply>;
   chooseApp(target: PageTarget, revision: string, replace?: number): Promise<BundleReply>;
   remove(target: PageTarget, revision: string, index: number): Promise<BundleReply>;
   open(target: PageTarget): Promise<{ ok: boolean; message: string }>;

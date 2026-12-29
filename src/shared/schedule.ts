@@ -43,6 +43,7 @@ export interface ScheduleRecord extends Omit<ScheduleDraft, 'recurrence'> {
   hasPage?: true;
   appName?: string;
   bundleLinkCount?: number;
+  repeatPageCount?: number;
 }
 type TimerDraft = { id: string; title: string; durationMs: number };
 export type SchedulePreview = ({

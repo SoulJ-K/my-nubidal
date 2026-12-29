@@ -61,7 +61,7 @@ export async function createPromptWindows(service: TimerService, showNotices = t
     babyGuide?: BabyOnboarding;
     childGuide?: ChildOnboarding;
     ai?: { interpreter: OnDeviceInterpretation; toggle(on: boolean): { ok: boolean; message: string } | null };
-    pages?: { read(target: PageTarget): PageDetails; save(target: PageTarget, url: unknown): PageReply };
+    pages?: { read(target: PageTarget): PageDetails; save(target: PageTarget, url: unknown, autoOpen?: boolean): PageReply };
     apps?: Pick<PanelController, 'readApp' | 'saveApp'>;
     bundles?: Pick<PanelController, 'readBundle' | 'changeBundle'>;
     appleCalendar?: { service: AppleCalendarService; available(): boolean; child(): boolean };
@@ -287,7 +287,7 @@ export async function createPromptWindows(service: TimerService, showNotices = t
         message: '시간과 내용을 확인한 뒤 등록해 주세요. 아직 시작하지 않았어요.' };
     }
     const reply = previewSchedule(key, proposal.text, false);
-    if (reply.ok ? !reply.filledTime : reply.clarification)
+    if (reply.ok ? !reply.filledTime : reply.clarification || reply.shortMonthDay !== undefined)
       return { ...reply, understoodText: proposal.text };
     schedules.discard();
     schedules.forgetQuestion();
@@ -411,6 +411,11 @@ export async function createPromptWindows(service: TimerService, showNotices = t
     ipcMain.handle('assistant:action', async (event, ...args: unknown[]) => {
       if (!accept(event) || args.length !== 1) throw new Error('PANEL_REQUEST_DENIED');
       const action = panelAction(args[0]);
+      if (action.type === 'reopen-pages') {
+        if (assistant.card.isDestroyed() || event.sender !== assistant.card.webContents ||
+            !assistant.card.isVisible() || assistant.card.isMinimized()) throw new Error('PANEL_REQUEST_DENIED');
+        return assistant.api.action(action);
+      }
       if (!valid(event) && !['done', 'later', 'undo', 'cancel', 'move', 'move-check', 'decline-proposal'].includes(action.type)) throw new Error('PANEL_REQUEST_DENIED');
       if (action.type.startsWith('repeat-time-') && !prompt.isVisible()) throw new Error('PANEL_REQUEST_DENIED');
       const reply = await assistant.api.action(action);
@@ -535,10 +540,12 @@ export async function createPromptWindows(service: TimerService, showNotices = t
         catch { return { ok: false, message: '페이지 연결을 읽지 못했어요. 다시 시도해 주세요.' }; }
       };
       handle('page:read', false, 2, (kind, value) => readPage(linkTarget(kind, value)));
-      handle('page:save', false, 3, (kind, value, url) => {
+      handle('page:save', false, 4, (kind, value, url, autoOpen) => {
         const item = linkTarget(kind, value);
         try {
-          const reply = pages.save(item, url);
+          if (autoOpen !== undefined && (typeof autoOpen !== 'boolean' || !prompt.isVisible() || prompt.isMinimized()))
+            return { ok: false, message: '목록에서 이 항목을 다시 확인해 주세요.' };
+          const reply = pages.save(item, url, autoOpen);
           if (item.kind === 'task' && reply.ok) babyGuide?.taskChanged(item.id);
           return reply;
         }
@@ -566,7 +573,7 @@ export async function createPromptWindows(service: TimerService, showNotices = t
     };
     const bundles = assistant.bundles;
     if (bundles && process.platform === 'darwin') {
-      for (const [action, count] of [['read', 2], ['add-web', 4], ['choose-app', 4], ['remove', 4], ['open', 2]] as const) {
+      for (const [action, count] of [['read', 2], ['add-web', 4], ['auto-open', 4], ['choose-app', 4], ['remove', 4], ['open', 2]] as const) {
         handle(`bundle-link:${action}`, false, count, async (kind, value, revision, payload) => {
           const target = linkTarget(kind, value);
           const isCurrent = linkSession();
@@ -587,6 +594,7 @@ export async function createPromptWindows(service: TimerService, showNotices = t
             }
             if (current.details.revision !== revision) return { ok: false, message: '연결 목록이 바뀌었어요. 다시 확인해 주세요.' };
             if (action === 'add-web') return bundles.changeBundle(target, revision, { web: payload });
+            if (action === 'auto-open') return bundles.changeBundle(target, revision, { autoOpen: payload });
             if (action === 'remove') {
               return await removeBundleLink(current, payload, async label => {
                 const confirmation = await dialog.showMessageBox(prompt, {

@@ -1,9 +1,10 @@
 import { containsSensitiveText } from './memo-request';
+import { contextualScheduleText } from './time-parser';
 import { parseTimerInput } from './timer';
 
 type Failure = 'unavailable' | 'timeout' | 'filtered' | 'error';
 export type AIProviderReply = { status: Failure } |
-  { status: 'ok'; kind: 'schedule' | 'timer' | 'edit' | 'unsupported' | 'chat' | 'unclear'; normalized: string; ask: string };
+  { status: 'ok'; kind: 'schedule' | 'contextual-schedule' | 'timer' | 'edit' | 'unsupported' | 'chat' | 'unclear'; normalized: string; ask: string };
 export interface AIProvider {
   available(signal: AbortSignal): Promise<boolean>;
   interpret(text: string, signal: AbortSignal): Promise<AIProviderReply>;
@@ -67,14 +68,25 @@ function oneSentence(text: string): boolean {
 }
 
 export function eligibleForAI(text: string): boolean {
-  return text.length > 0 && text.length <= 200 && oneSentence(text) && !blocked.test(text) && !prohibition.test(text) && !constrained.test(text) && !containsSensitiveText(text);
+  const requests = text.match(/알람|리마인더|알림|알려\s*(?:줘|주세요|줄래|주라)|일정(?:을)?\s*추가\s*(?:해\s*)?(?:줘|주세요|줄래)/g);
+  const contextual = !/[\p{C};；]/u.test(text) && requests?.length === 1 && !/타이머/.test(text);
+  return text.length > 0 && text.length <= 200 && (oneSentence(text) || contextual) &&
+    !blocked.test(text) && !prohibition.test(text) && !constrained.test(text) && !containsSensitiveText(text);
 }
 
 export function validateAIProposal(input: string, reply: AIProviderReply): AIProposal | null {
-  if (reply.status !== 'ok' || (reply.kind !== 'schedule' && reply.kind !== 'timer')) return null;
-  const source = input.normalize('NFKC');
+  if (reply.status !== 'ok') return null;
+  const source = input.normalize('NFKC').trim();
   let text = reply.normalized.trim().normalize('NFKC');
-  if (!eligibleForAI(source) || !eligibleForAI(text) || alternatingRepeat.test(source) || alternatingRepeat.test(text)) return null;
+  if (!eligibleForAI(source) || alternatingRepeat.test(source)) return null;
+  if (reply.kind === 'contextual-schedule' || reply.kind === 'schedule') {
+    const selected = contextualScheduleText(source.replace(/[.!?。！？]+$/, '').trim(),
+      text.replace(/[.!?。！？]+$/, '').trim());
+    if (selected) return { kind: 'schedule', text: selected };
+    if (reply.kind === 'contextual-schedule') return null;
+  }
+  if ((reply.kind !== 'schedule' && reply.kind !== 'timer') || !oneSentence(source) || !oneSentence(text) ||
+      !eligibleForAI(text) || alternatingRepeat.test(text)) return null;
   const periods = [...source.matchAll(clockPeriod)].map(match => match[1]);
   // A model-added day part can change an ambiguous clock into a specific instant.
   text = text.replace(clockPeriod, (full, period: string) => periods.includes(period) ? full : ' ').replace(/\s+/g, ' ').trim();

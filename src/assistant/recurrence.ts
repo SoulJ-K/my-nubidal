@@ -14,7 +14,7 @@ export function describeDays(days: readonly Weekday[]): string {
   return `매주 ${[1, 2, 3, 4, 5, 6, 0].filter(d => set.has(d as Weekday)).map(d => dayLetters[d]).join('·')}`;
 }
 
-export type RecurrencePrefix = { days: Weekday[]; rest: string } | { dayOfMonth: number; rest: string } | { error: string } | null;
+export type RecurrencePrefix = ({ days: Weekday[] } | { dayOfMonth: number }) & { rest: string; phrase: string } | { error: string } | null;
 
 const monthlyCue = /(?:^|\s)(?:매월|매달)(?=\s|\d|$)/;
 const monthlyDate = /(?:^|\s)(?:매월|매달)\s*(\d{1,2})\s*일(?:에|엔)?(?=\s|$)/;
@@ -22,6 +22,7 @@ const monthlyExclusion = /(?:^|\s)(?:\d{1,2}\s*월(?:에만|에는|은|는|엔|�
 const monthlyDayCondition = /(?:^|\s)(?:공휴일|휴일|주말|평일)(?:인\s*경우|이라?면|일\s*때)(?:에?만)?(?=\s|$)/;
 const monthlyFrequencyModifier = /(?:^|\s)(?:격월|두\s*달에\s*한\s*번|(?:홀수|짝수)\s*(?:달|월)(?:에)?만)(?=\s|$)/;
 const monthlyLimit = /(?:^|\s)(?:(?:\d{4}\s*년\s*)?\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?|\d{4}\s*년|\d{1,2}\s*일|(?:이번|다음)\s*달)\s*(?:부터|까지만|까지|만)(?=\s|$)/;
+const simpleRepeat = /(?:^|\s)(?:매주\s+)?(매일|평일|주중|주말)(?:에는|에만|마다|에|엔|은|만)?(?=[\s,，]|$)/;
 
 export function monthlyRepeatConditionMessage(text: string): string | undefined {
   if ((monthlyDate.test(text) || monthlyCue.exec(text)?.index === 0) &&
@@ -33,12 +34,13 @@ export function monthlyRepeatConditionMessage(text: string): string | undefined 
 export function takeRecurrencePrefix(text: string, options: { child?: boolean } = {}): RecurrencePrefix {
   if (/^(?:격주|격월)(?=\s|$)/.test(text))
     return { error: '격주·격월 간격은 아직 등록할 수 없어요. 매주 같은 요일이나 매월 같은 날짜로 적어 주세요.' };
-  const simple = /(?:^|\s)(매일|평일|주중|주말)(?:에|마다)?(?=\s|$)/.exec(text);
+  const simple = simpleRepeat.exec(text);
+  const nonSimple = simple ? cut(text, simple) : text;
   // 금요일마다 and 매주 금요일마다 mean 매주 금요일: the child reads them, the baby is shown that form (2026-10-29).
-  const perDay = /(?:^|\s)(?:매주\s*)?((?:[일월화수목금토](?:요일)?(?:\s*(?:,|·|와|과|및|그리고)?\s*)?)+)마다(?=\s|$)/.exec(text);
+  const perDay = /(?:^|\s)(?:매주\s*)?((?:[일월화수목금토](?:요일)?(?:\s*(?:,|·|와|과|및|그리고)?\s*)?)+)마다(?=\s|$)/.exec(nonSimple);
   if (perDay && !options.child)
     return { error: `「${perDay[0].trim()}」는 아직 못 알아들어요. 「매주 ${perDay[1].trim()}」처럼 적어 주세요. 예: 매주 금요일 오후 5시 주간 보고 리마인더` };
-  const weekly = perDay ?? /(?:^|\s)매주(?:\s+((?:[일월화수목금토](?:요일)?(?:\s*(?:,|·|와|과|및|그리고)?\s*)?)+))?(?=\s|$)/.exec(text);
+  const weekly = perDay ?? /(?:^|\s)매주(?:\s+((?:[일월화수목금토](?:요일)?(?:\s*(?:,|·|와|과|및|그리고)?\s*)?)+))?(?=\s|$)/.exec(nonSimple);
   const monthly = monthlyDate.exec(text);
   const conditionMessage = options.child ? monthlyRepeatConditionMessage(text) : undefined;
   if (conditionMessage) return { error: conditionMessage };
@@ -51,22 +53,24 @@ export function takeRecurrencePrefix(text: string, options: { child?: boolean } 
     const rest = cut(text, monthly);
     if (simple || weekly || monthlyCue.test(rest) || /(?:^|\s)반복(?=\s|$)|마다(?=\s|$)/.test(rest))
       return { error: '반복 규칙은 하나만 적어 주세요. 예: 매달 25일 오후 6시 관리비 알려줘' };
-    return { dayOfMonth, rest };
+    return { dayOfMonth, rest, phrase: monthly[0].trim() };
   }
   if (/(?:^|\s)매월|(?:^|\s)매달|(?:^|\s)반복(?=\s|$)|마다(?=\s|$)/.test(text) && !simple && !weekly)
     return { error: '지금은 매일·평일·주말·매주 요일 반복만 지원합니다. 예: 매일 오전 9시 약 알람, 매주 월수금 7시 운동 리마인더' };
   if (!simple && !weekly) return null;
-  if (simple && weekly) return { error: '반복 규칙은 하나만 적어 주세요. 예: 매일 9시 또는 매주 월수금 9시' };
+  if (simple && (weekly || simpleRepeat.test(nonSimple))) return { error: '반복 규칙은 하나만 적어 주세요. 예: 매일 9시 또는 매주 월수금 9시' };
   if (simple) {
+    if (/^\s*(?:빼고|제외|건너\s*뛰)/.test(text.slice(simple.index + simple[0].length)))
+      return { error: '반복할 요일을 직접 적어 주세요. 예: 평일 오전 9시' };
     const days: Weekday[] = simple[1] === '매일' ? [0, 1, 2, 3, 4, 5, 6] : simple[1] === '평일' || simple[1] === '주중' ? [1, 2, 3, 4, 5] : [0, 6];
-    return { days, rest: cut(text, simple) };
+    return { days, rest: nonSimple.replace(/^[,，]\s*/, ''), phrase: simple[0].trim() };
   }
   const list = weekly![1]?.trim();
   if (!list) return { error: '매주 어느 요일인가요? 예: 매주 월수금 7시 운동 리마인더' };
   // Drop the 요일 suffix first: its 일 is a suffix letter, not Sunday.
   const days = [...new Set([...list.replace(/요일/g, '')].filter(ch => dayLetters.includes(ch)).map(ch => dayLetters.indexOf(ch) as Weekday))];
   if (!days.length) return { error: '매주 어느 요일인가요? 예: 매주 월수금 7시 운동 리마인더' };
-  return { days, rest: cut(text, weekly!) };
+  return { days, rest: cut(text, weekly!), phrase: weekly![0].trim() };
 }
 
 function cut(text: string, match: RegExpExecArray): string {

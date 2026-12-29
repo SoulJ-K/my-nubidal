@@ -1,10 +1,10 @@
 export type PageTarget = { kind: 'alarm' | 'reminder' | 'task'; id: string };
 export type PageReply = { ok: boolean; message: string; invalidUrl?: true };
-export type PageDetails = { ok: true; title: string; repeated: boolean; url: string | null } |
+export type PageDetails = { ok: true; title: string; repeated: boolean; autoOpen?: boolean; url: string | null } |
   { ok: false; message: string };
 export interface PagePanelAPI {
   read(target: PageTarget): Promise<PageDetails>;
-  save(target: PageTarget, url: string | null): Promise<PageReply>;
+  save(target: PageTarget, url: string | null, autoOpen?: boolean): Promise<PageReply>;
   open(target: PageTarget): Promise<PageReply>;
 }
 

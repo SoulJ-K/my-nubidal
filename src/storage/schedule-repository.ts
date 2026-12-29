@@ -94,6 +94,9 @@ export class ScheduleRepository {
       CREATE TABLE IF NOT EXISTS schedule_link_bundles (
         scope TEXT NOT NULL CHECK(scope IN ('schedule', 'repeat')),
         owner_id TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(scope, owner_id)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS manual_repeat_pages (
+        recurrence_id TEXT PRIMARY KEY REFERENCES recurrences(id)
       ) STRICT`);
       this.all(); this.recurrences();
     } catch { this.db.close(); throw new Error('SCHEDULE_STORAGE_INVALID'); }
@@ -130,14 +133,18 @@ export class ScheduleRepository {
     catch { throw new Error('SCHEDULE_STORAGE_INVALID'); }
     const rule = row.recurrence_id === null ? null : rules.get(row.recurrence_id as string)!;
     const appName = appLinkName(readAppLink(row.app_path)?.path);
-    const bundleLinkCount = typeof row.link_bundle === 'string' ? readLinkBundle(row.link_bundle).length : 0;
+    const links = typeof row.link_bundle === 'string' ? readLinkBundle(row.link_bundle) : null;
+    const bundleLinkCount = links?.length ?? 0;
+    const hasPage = !!normalizePageUrl(row.page_url);
+    const repeatPageCount = rule ? links?.filter(link => link.kind === 'web').length ?? Number(hasPage) : 0;
     return { id: row.id, kind: row.kind as ScheduleRecord['kind'], content: row.content,
       dueAt: Number(row.due_at), localDateTime: row.local_date_time, timeZone: row.time_zone,
       utcOffsetMinutes: Number(row.utc_offset_minutes), createdAt: Number(row.created_at),
       status: row.status as ScheduleRecord['status'], reason: row.reason as ScheduleRecord['reason'],
       systemDelivery: row.system_delivery as SystemDelivery, appDisplayed: row.app_displayed === 1,
       recurrence: rule ? { id: rule.id, label: rule.label } : null,
-      ...(normalizePageUrl(row.page_url) ? { hasPage: true as const } : {}), ...(appName ? { appName } : {}),
+      ...(hasPage ? { hasPage: true as const } : {}), ...(appName ? { appName } : {}),
+      ...(repeatPageCount ? { repeatPageCount } : {}),
       ...(bundleLinkCount ? { bundleLinkCount } : {}) };
   }
   oneTime(id: string): ScheduleRecord | undefined {
@@ -172,7 +179,25 @@ export class ScheduleRepository {
     const scope = row.recurrence ? 'repeat' : 'schedule', owner = row.recurrence?.id ?? row.id;
     return normalizePageUrl(this.db.prepare('SELECT url FROM schedule_pages WHERE scope=? AND owner_id=?').get(scope, owner)?.url);
   }
-  setPageUrl(row: ScheduleRecord, url: string | null): boolean {
+  // Old and newly created repeats default to automatic opening. Only opt-outs need a row.
+  autoOpenPages(ruleId: string): boolean {
+    return !this.db.prepare('SELECT 1 FROM manual_repeat_pages WHERE recurrence_id=?').get(ruleId);
+  }
+  setAutoOpenPages(ruleId: string, enabled: boolean): void {
+    if (enabled) this.db.prepare('DELETE FROM manual_repeat_pages WHERE recurrence_id=?').run(ruleId);
+    else this.db.prepare('INSERT OR IGNORE INTO manual_repeat_pages VALUES (?)').run(ruleId);
+  }
+  setPageUrl(row: ScheduleRecord, url: string | null, autoOpen?: boolean): boolean {
+    if (autoOpen === undefined) return this.writePageUrl(row, url);
+    const rule = row.recurrence;
+    if (!rule || typeof autoOpen !== 'boolean' || !url) return false;
+    return this.transaction(() => {
+      if (!this.writePageUrl(row, url)) return false;
+      this.setAutoOpenPages(rule.id, autoOpen);
+      return true;
+    });
+  }
+  private writePageUrl(row: ScheduleRecord, url: string | null): boolean {
     const scope = row.recurrence ? 'repeat' : 'schedule', owner = row.recurrence?.id ?? row.id;
     if (url === null) {
       this.db.prepare('DELETE FROM schedule_pages WHERE scope=? AND owner_id=?').run(scope, owner);

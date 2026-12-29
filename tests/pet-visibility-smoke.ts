@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, Menu, Notification, Tray } from 'electron';
+import { app, BrowserWindow, Menu, Notification, shell, Tray } from 'electron';
 import { startJarvis } from '../src/main/app';
 import { hatchScenes } from '../src/pet/lifecycle';
 import { LifecycleRepository } from '../src/storage/lifecycle-repository';
@@ -24,6 +24,8 @@ app.setPath('userData', directory);
 app.setPath('sessionData', directory);
 Menu.setApplicationMenu(null);
 Notification.isSupported = () => false;
+const opened: string[] = [];
+shell.openExternal = async url => { opened.push(url); };
 let menu: Menu;
 const setMenu = Tray.prototype.setContextMenu;
 Tray.prototype.setContextMenu = function(value) { if (value) menu = value; setMenu.call(this, value); };
@@ -77,10 +79,17 @@ const record = (id: string) => {
   const store = new FollowupRepository(directory);
   try { return structuredClone(store.get({ kind: 'alarm', id })!); } finally { store.close(); }
 };
-function insertAlarm(id: string) {
+function insertAlarm(id: string, repeatPage?: string) {
   const store = new ScheduleRepository(directory);
-  try { store.insert({ kind: 'alarm', id, content: `합성 알람 ${id}`, dueAt: now - 1000,
-    localDateTime: new Date(now - 1000).toISOString().slice(0, 16).replace('T', ' '), timeZone: 'UTC', utcOffsetMinutes: 0 }, now - 5000); }
+  try {
+    const due = new Date(now - 1000);
+    const alarm = { kind: 'alarm' as const, content: `합성 알람 ${id}`, timeZone: 'UTC' };
+    if (repeatPage) store.insertRecurrence({ ...alarm, id: 'daily', days: [0,1,2,3,4,5,6], label: '매일',
+      hour: due.getUTCHours(), minute: due.getUTCMinutes(), createdAt: now - 5000, status: 'active' });
+    store.insert({ ...alarm, id, dueAt: due.getTime(), localDateTime: due.toISOString().slice(0, 16).replace('T', ' '),
+      utcOffsetMinutes: 0 }, now - 5000, repeatPage ? 'daily' : null);
+    if (repeatPage) assert.ok(store.setPageUrl(store.all().find(row => row.id === id)!, repeatPage));
+  }
   finally { store.close(); }
 }
 startJarvis({ notifySchedule: (_item, report) => report('unsupported'), onFailure: () => app.exit(1), onReady: async pet => {
@@ -120,8 +129,10 @@ startJarvis({ notifySchedule: (_item, report) => report('unsupported'), onFailur
       await until(() => pet.webContents.executeJavaScript('window.babyLife.read().then(v => v.behavior === "eating")'), '식사');
       assert.equal(await entranceActive(pet), false, '식사에 등장 연출 없음');
       await capture('eating', [pet]);
-      insertAlarm('a');
+      const page = 'https://example.test/daily';
+      insertAlarm('a', page);
       await until(() => card.isVisible(), '식사 중 알람');
+      assert.deepEqual(opened, [page], '숨김 중 반복 알람이 울리면 웹페이지도 열림');
       await capture('overlap', [pet, card]);
       const before = record('a');
       click('지금 다시 숨기기');
@@ -143,8 +154,17 @@ startJarvis({ notifySchedule: (_item, report) => report('unsupported'), onFailur
       await until(() => !pet.isVisible(), '재알림 예약 뒤 숨김');
       now += 60_000;
       await until(async () => pet.isVisible() && card.isVisible() && record('a').round === 1, '다음 재알림');
+      assert.deepEqual(opened, [page], '카드를 다시 열거나 재알림이 울려도 같은 페이지를 다시 열지 않음');
       assert.equal(await entranceActive(pet), false, '재알림으로 나타날 때 등장 연출 없음');
       await capture('reminder', [pet, card]);
+      const stale = await card.webContents.executeJavaScript('window.assistantPanel.action({type:"reopen-pages",kind:"alarm",id:"a",round:0})');
+      assert.equal(stale.ok, false);
+      const pending = record('a');
+      await until(() => card.webContents.executeJavaScript('document.querySelector("#reopen-pages").offsetHeight > 0'), '재알림 카드의 다시 열기');
+      await card.webContents.executeJavaScript('document.querySelector("#reopen-pages").click()');
+      await until(() => opened.length === 2, '직접 다시 열기');
+      assert.deepEqual(opened, [page, page]);
+      assert.deepEqual(record('a'), pending);
       await card.webContents.executeJavaScript('window.assistantPanel.action({type:"done",kind:"alarm",id:"a",round:1})');
       await until(() => !pet.isVisible(), '재알림 처리 뒤 숨김');
 
@@ -152,6 +172,7 @@ startJarvis({ notifySchedule: (_item, report) => report('unsupported'), onFailur
       await until(async () => pet.isVisible() && card.isVisible() && (await card.webContents.executeJavaScript('window.assistantPanel.read()')).card?.kind === 'timer', '타이머');
       assert.equal(await entranceActive(pet), false, '타이머로 나타날 때 등장 연출 없음');
       await capture('timer', [pet, card]);
+      assert.equal(await card.webContents.executeJavaScript('document.querySelector("#reopen-pages").hidden'), true);
       await card.webContents.executeJavaScript('window.assistantPanel.read().then(v => window.assistantPanel.action({type:"done",kind:"timer",id:v.card.id,round:v.card.round}))');
       await until(() => !pet.isVisible(), '타이머 처리 뒤 숨김');
       assert.equal(new PetVisibilityRepository(directory).read(), true);

@@ -14,7 +14,8 @@ export function panelAction(value: unknown): PanelAction {
   const kind = input.kind;
   if (kind !== 'timer' && kind !== 'alarm' && kind !== 'reminder') throw new Error('INVALID_KIND');
   const type = input.type;
-  if ((type === 'later' || type === 'done') && (!Number.isSafeInteger(input.round) || Number(input.round) < 0)) throw new Error('INVALID_ROUND');
+  if ((type === 'later' || type === 'done' || type === 'reopen-pages') && (!Number.isSafeInteger(input.round) || Number(input.round) < 0)) throw new Error('INVALID_ROUND');
+  if (type === 'reopen-pages' && kind !== 'timer') return { kind, id, type, round: Number(input.round) };
   if (type === 'later') {
     if (!Number.isSafeInteger(input.delayMs) || Number(input.delayMs) < 60_000 || !Number.isSafeInteger(Date.now() + Number(input.delayMs))) throw new Error('INVALID_DELAY');
     return { kind, id, type, round: Number(input.round), delayMs: Number(input.delayMs) };

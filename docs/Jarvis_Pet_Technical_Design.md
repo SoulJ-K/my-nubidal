@@ -133,7 +133,11 @@ Electron으로 데스크톱 창과 운영체제 기능을 연결하고, TypeScri
 
 **주요 구현:** [앱 확인](../src/main/installed-app.ts), [묶음 실행](../src/main/bundle-links.ts)
 
-**관련 검사:** [앱](../tests/app-link.test.ts), [웹](../tests/page-link.test.ts), [묶음](../tests/bundle-links.test.ts)
+[반복 일정 처리](../src/assistant/reminders.ts)는 대기 중인 회차를 알림 상태로 저장한 직후, 예정 시각부터 60초 이내면 자동 열기 설정을 확인한다. 알림의 정시·지연 분류 기준은 기존 2초를 유지한다. 재알림·재시작 복구는 자동 열기 경로를 거치지 않는다. [앱](../src/main/app.ts)은 펫 숨김과 관계없이 화면 잠금 중이 아닐 때 검증된 웹주소만 기본 브라우저로 전달한다.
+
+[일정 저장소](../src/storage/schedule-repository.ts)는 자동 열기를 끈 반복 일정의 식별값만 `manual_repeat_pages`에 저장한다. [연결 관리](../src/renderer/prompt.ts)에서 단일 주소와 설정은 함께 저장하고, 묶음 설정은 변경 즉시 저장한다. [결과 카드](../src/renderer/result-card.ts)의 직접 열기는 [창](../src/main/prompt-window.ts)과 [현재 카드·회차](../src/assistant/panel-controller.ts)를 확인한 뒤 저장된 웹페이지를 다시 읽는다. 주소는 카드에서 받지 않는다.
+
+**관련 검사:** [앱](../tests/app-link.test.ts), [웹](../tests/page-link.test.ts), [묶음·반복 자동 열기](../tests/bundle-links.test.ts), [단일 설정](../tests/page-link-smoke.ts), [묶음 설정](../tests/child-weekly-summary-smoke.ts), [숨김 중 알림과 재알림](../tests/pet-visibility-smoke.ts)
 
 ### 메모·가르친 조회 표현
 
@@ -168,6 +172,8 @@ Electron으로 데스크톱 창과 운영체제 기능을 연결하고, TypeScri
 ### 기기 내 AI 해석 도움
 
 **주요 구현:** [응답 검증](../src/assistant/on-device-interpretation.ts), [Mac 연결](../src/main/apple-interpretation.ts), [모델](../scripts/apple-interpretation.swift)
+
+배경과 알림 요청을 나눠 읽을 때, 기기 내 AI는 원문에 있는 마지막 요청 부분을 그대로 선택한다. [시각 해석](../src/assistant/time-parser.ts)이 실제 날짜·시각·반복 요일을 정하고 확인 카드에 표시한다. 등록은 같은 확인 버튼을 거친다.
 
 **관련 검사:** [AI 검증](../tests/on-device-interpretation.test.ts)
 

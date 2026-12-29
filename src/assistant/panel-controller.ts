@@ -33,16 +33,17 @@ export class PanelController {
     const item = this.linkItem(target);
     if (!item || item.bundle !== null) return pageUnavailable;
     const { title, repeated, url } = item;
-    return { ok: true, title, repeated, url };
+    return { ok: true, title, repeated, url, ...('autoOpen' in item && repeated ? { autoOpen: item.autoOpen } : {}) };
   }
-  savePage(target: PageTarget, input: unknown): PageReply {
+  savePage(target: PageTarget, input: unknown, autoOpen?: boolean): PageReply {
     const url = normalizePageUrl(input);
     if (input !== null && url === null)
       return { ok: false, invalidUrl: true, message: 'http:// 또는 https://로 시작하는 웹주소를 입력해 주세요.' };
     const item = this.linkItem(target);
     if (!item || item.bundle !== null) return pageUnavailable;
     if (url && item.appLink) return { ok: false, message: '앱 연결을 해제한 뒤 웹페이지를 연결해 주세요.' };
-    if (!item.save(url)) return pageUnavailable;
+    if (autoOpen !== undefined && (!item.repeated || typeof autoOpen !== 'boolean')) return pageUnavailable;
+    if (!item.save(url, autoOpen)) return pageUnavailable;
     return { ok: true, message: url ? '페이지를 연결했어요.' : '페이지 연결을 해제했어요.' };
   }
   readApp(target: PageTarget) {
@@ -69,15 +70,19 @@ export class PanelController {
     const links = linksFromSnapshot(snapshot);
     const revision = createHash('sha256').update(JSON.stringify({ ...snapshot, linkScope })).digest('hex');
     const details: BundleDetails = { ok: true, title, repeated, revision, limit: BUNDLE_LINK_LIMIT,
+      ...('autoOpen' in item && repeated ? { autoOpen: item.autoOpen } : {}),
       links: links.map(link => ({ kind: link.kind, label: bundleLinkLabel(link) })) };
-    return { links, details, save: item.saveBundle };
+    return { links, details, save: item.saveBundle, setAutoOpen: 'setAutoOpen' in item ? item.setAutoOpen : undefined };
   }
-  changeBundle(target: PageTarget, revision: unknown, change: { web: unknown } | { app: string; replace?: number } | { remove: unknown }): BundleReply {
+  changeBundle(target: PageTarget, revision: unknown, change: { web: unknown } | { app: string; replace?: number } | { remove: unknown } | { autoOpen: unknown }): BundleReply {
     const current = this.readBundle(target);
     if (!current || current.details.revision !== revision) return { ok: false, message: '연결 목록이 바뀌었어요. 다시 확인해 주세요.' };
     const links = current.links;
     let message: string;
-    if ('remove' in change) {
+    if ('autoOpen' in change) {
+      if (typeof change.autoOpen !== 'boolean' || !current.setAutoOpen?.(change.autoOpen)) return pageUnavailable;
+      message = change.autoOpen ? '웹페이지 자동 열기를 켰어요.' : '웹페이지 자동 열기를 껐어요.';
+    } else if ('remove' in change) {
       if (typeof change.remove !== 'number' || !Number.isInteger(change.remove) || !links[change.remove]) return pageUnavailable;
       links.splice(change.remove, 1);
       message = '연결을 해제했어요.';
@@ -104,7 +109,7 @@ export class PanelController {
       else links[replaceIndex] = link;
       message = '연결을 저장했어요.';
     }
-    if (!current.save(links.length ? JSON.stringify({ version: randomUUID(), links }) : null)) return pageUnavailable;
+    if (!('autoOpen' in change) && !current.save(links.length ? JSON.stringify({ version: randomUUID(), links }) : null)) return pageUnavailable;
     const updated = this.readBundle(target);
     return updated ? { ok: true, message, details: updated.details } : pageUnavailable;
   }
@@ -244,9 +249,11 @@ export class PanelController {
     const undo = this.stage()==='baby' ? followups.filter(row=>this.cardAllowed(row) && row.status==='done' && row.undo && row.undo.expiresAt>this.now())
       .sort((a,b)=>(b.completedAt ?? 0)-(a.completedAt ?? 0))[0] : undefined;
     const item = undo ?? active?.item;
+    let repeatPageCount: number | undefined;
     let proposal: { tomorrowAt: number; tomorrowLabel: string } | null = null;
     if (!undo && active) {
       const now=this.now(), row=this.lastSchedules.find(r=>r.kind===active.item.kind && r.id===active.item.id);
+      if (!this.scheduleReadFailed && row?.status !== 'cancelled') repeatPageCount = row?.repeatPageCount;
       if (row && this.canShowProposal(active.item) && proposalOpen(active.item,followups,now,this.proposals(),row.recurrence===null,this.morningShown(now))) {
         if (!active.item.proposal) this.followups.showProposal(active.item);
         const at=tomorrowAt(row.dueAt,now);
@@ -255,6 +262,7 @@ export class PanelController {
     }
     return {stage:this.stage(), ...(this.canBundleLinks() ? { canBundleLinks: true } : {}),
       ...(this.schedules?.isChild() ? { canTeachPhrases: true } : {}), items,warning:this.scheduleReadFailed ? '알람·리마인더 목록을 갱신하지 못했어요. 마지막 확인 내용을 표시합니다.' : undefined,card:item ? {id:item.id,kind:item.kind,title:item.title,round:item.round,
+      ...(repeatPageCount ? { repeatPageCount } : {}),
       count:active ? active.remainingCount+1 : 1,completed:item.status==='done',undoUntil:item.undo?.expiresAt ?? null,proposal} : null};
   }
   acknowledge(key: FollowupKey, expectedRound?: number): boolean {
@@ -269,6 +277,14 @@ export class PanelController {
     return ok;
   }
   async action(action: PanelAction): Promise<PanelReply> {
+    if (action.type === 'reopen-pages') {
+      const card = this.state().card;
+      if (!card?.repeatPageCount || card.completed || card.kind === 'timer' || card.kind !== action.kind ||
+          card.id !== action.id || card.round !== action.round)
+        return { ok: false, message: '알림이 바뀌었어요. 다시 확인해 주세요.' };
+      const opened = await this.schedules?.openRepeatPages({ kind: card.kind, id: card.id }, 'manual');
+      return opened ? { ok: true, message: '' } : { ok: false, message: '웹페이지를 열지 못했어요.' };
+    }
     if (action.type === 'repeat-time-preview' || action.type === 'repeat-time-confirm' || action.type === 'repeat-time-discard')
       return this.changeRepeatTime(action);
     this.sync();

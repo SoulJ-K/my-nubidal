@@ -445,6 +445,40 @@ app.whenReady().then(async () => {
   assert.deepEqual(calendar.state().pending, []);
   assert.equal(schedules.views().length, 4);
 
+  panels.open();
+  await settle();
+  await input('매주 주말에만 오전 10시 장보기 알람해줘'); await settle();
+  assert.match(await run('document.querySelector("#schedule-summary").textContent'), /↻ 주말 10:00/);
+  assert.equal(schedules.views().length, 4);
+  await input('매주 주중에만 오전 7시 운동 알람'); await settle();
+  assert.match(await run('document.querySelector("#schedule-summary").textContent'), /↻ 평일 07:00/);
+  assert.equal(schedules.views().length, 4);
+  await input('내일 6시 반에 미팅 잡혔어. 20분에 알람해줘'); await settle();
+  assert.deepEqual(await run('Array.from(document.querySelectorAll("#schedule-choices button"), button => button.textContent)'), ['오전 6:20', '오후 6:20']);
+  await run('document.querySelectorAll("#schedule-choices button")[1].click()'); await settle();
+  assert.match(await run('document.querySelector("#schedule-summary").textContent'), /2026-09-27 18:20[\s\S]*미팅/);
+  assert.equal(schedules.views().length, 4);
+  await confirm(); await settle();
+  assert.equal(schedules.views().length, 5);
+
+  now = new Date(2026, 8, 28, 6, 25).getTime();
+  const savedCount = schedules.records().length;
+  await input('오후 6시에 미팅 잡혔어. 오후 5시 알람 하지 마'); await settle();
+  assert.match(await run('document.querySelector("#result").textContent'), /알림을 등록하지 않았어요/);
+  assert.equal(await run('document.querySelector("#schedule-confirmation").hidden'), true);
+  assert.equal(schedules.records().length, savedCount);
+
+  await input('6시 반에 미팅 잡혔어. 20분에 알람해줘'); await settle();
+  assert.match(await run('document.querySelector("#result").textContent'), /오전 6:20.*이미 지났.*오후/);
+  assert.equal(await run('document.querySelector("#schedule-confirmation").hidden'), true);
+  assert.deepEqual(await run('Array.from(document.querySelectorAll("#schedule-choices button"), button => button.textContent)'), ['오후 6:20']);
+  assert.equal(schedules.records().length, savedCount);
+  await run('document.querySelector("#schedule-choices button").click()'); await settle();
+  assert.match(await run('document.querySelector("#schedule-summary").textContent'), /2026-09-28 18:20[\s\S]*미팅/);
+  assert.equal(schedules.records().length, savedCount);
+  await confirm(); await settle();
+  assert.equal(schedules.records().length, savedCount + 1);
+
   await settle(); // Drain queued UI reads before removing IPC handlers.
   console.log('PASS: schedule preview/confirmation, weekday repeat (summary, ↻ list, skip, stop), Korean composition guard, sender/argument validation, edit/close, cancellation, no automatic notice, failure inbox, narrow layout, timer coexistence and today card');
   console.log('SCREENSHOTS:'+previewImage+','+listImage+','+todayImage);

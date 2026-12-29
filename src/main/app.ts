@@ -28,7 +28,7 @@ import { BabyLifeRepository } from '../storage/baby-life-repository';
 import { GrowthRepository } from '../storage/growth-repository';
 import { MemoService } from '../assistant/memos';
 import { QueryPhraseService } from '../assistant/query-phrases';
-import { app, dialog, Menu, nativeImage, powerMonitor, Tray, BrowserWindow, type MenuItem } from 'electron';
+import { app, dialog, Menu, nativeImage, powerMonitor, shell, Tray, BrowserWindow, type MenuItem } from 'electron';
 import { openEggLife } from '../storage/egg-life-repository';
 import { createGrowthScene, type GrowthSceneController } from './growth-scene';
 import { cancelChildSnooze, checkChildSnooze, connectChildAsks, connectMorningGuidance, connectGrowthScene, createPetWindow, initialPosition, placeBabyAfterHatch, queueChildSnooze, recordPetDiagnostic, refreshBabyPresentation, showChildSnoozeGesture, showPetWithEntrance } from './windows';
@@ -264,7 +264,12 @@ export function startJarvis(options: {
       try {
         schedules = new ReminderService(new ScheduleRepository(app.getPath('userData')),Date.now,
           options.notifySchedule ?? scheduleNotices.notify,()=>refreshAll(),
-          { onSkippedOccurrences:(_id,skipped)=>recordPetDiagnostic(`recurrence_missed_skipped:${skipped}`), child:()=>childStage });
+          { onSkippedOccurrences:(_id,skipped)=>recordPetDiagnostic(`recurrence_missed_skipped:${skipped}`), child:()=>childStage,
+            openRepeatPage: async url => {
+              if (!show || quitting || currentStage !== 'baby' || powerMonitor.getSystemIdleState(120) === 'locked')
+                throw new Error('REPEAT_PAGE_UNAVAILABLE');
+              await shell.openExternal(url);
+            } });
       } catch {
         console.error('알람 저장소 오류: SCHEDULE_STORAGE_FAILED');
         if (show) dialog.showErrorBox('알람을 열지 못했습니다','기존 알람 자료는 보존합니다. 타이머는 계속 사용할 수 있습니다.');
@@ -506,7 +511,7 @@ export function startJarvis(options: {
         guide, babyGuide, childGuide,
         ai: { interpreter: ai, toggle: switchAI },
         appleCalendar: appleCalendar && { service: appleCalendar, available: () => state.stage === 'baby' && !hatching && !quitting, child: () => childStage },
-        pages:{read:target=>joined.readPage(target),save:(target,url)=>joined.savePage(target,url)},
+        pages:{read:target=>joined.readPage(target),save:(target,url,autoOpen)=>joined.savePage(target,url,autoOpen)},
         apps:{readApp:target=>joined.readApp(target),saveApp:(target,link,expected)=>joined.saveApp(target,link,expected)},
         bundles:{readBundle:target=>joined.readBundle(target),changeBundle:(target,revision,change)=>joined.changeBundle(target,revision,change)},
         notificationGuidance: { ...createNotificationGuidance(),
