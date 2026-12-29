@@ -1,4 +1,4 @@
-import type { RepeatTimeScope } from './schedule';
+import type { RepeatTimeScope, Weekday } from './schedule';
 
 /** User-facing state; notification receipt and task completion remain separate. */
 export type ItemKind = 'timer' | 'alarm' | 'reminder';
@@ -7,6 +7,8 @@ export interface RepeatPreview {
   /** Device time zone used to calculate subsequent dates and display every instant. */
   timeZone: string;
   dates: readonly number[];
+  /** Present for weekly rules, including daily, weekday and weekend repeats. */
+  weekly?: { days: readonly Weekday[]; clock: string };
 }
 export interface PanelItem {
   reason?: 'on-time' | 'late' | 'recovered' | null;
@@ -43,6 +45,7 @@ export interface AssistantPanelState {
 export interface PanelReply {
   ok: boolean; message: string; needsPinConfirmation?: boolean; moveAt?: number;
   repeatTimeToken?: string; repeatTimeStale?: true;
+  repeatOccurrenceId?: string;
 }
 export type PanelAction = { kind: ItemKind; id: string; round?: number } & (
   { type: 'ack' | 'cancel' | 'done' | 'undo' | 'pause' | 'resume' | 'restart' } |
@@ -51,6 +54,7 @@ export type PanelAction = { kind: ItemKind; id: string; round?: number } & (
   { type: 'menu'; mode: TimerMenu; replace?: boolean } |
   { type: 'stop-repeat'; recurrenceId: string } |
   { type: 'repeat-time-preview'; dueAt: number; clock: string; scope: RepeatTimeScope } |
+  { type: 'repeat-weekly-preview'; dueAt: number; days: string; clock: string } |
   { type: 'repeat-time-confirm' | 'repeat-time-discard'; token: string } |
   { type: 'move'; at: number } | { type: 'move-check'; input: string } | { type: 'decline-proposal' }
 );

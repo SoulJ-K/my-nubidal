@@ -417,7 +417,8 @@ export async function createPromptWindows(service: TimerService, showNotices = t
         return assistant.api.action(action);
       }
       if (!valid(event) && !['done', 'later', 'undo', 'cancel', 'move', 'move-check', 'decline-proposal'].includes(action.type)) throw new Error('PANEL_REQUEST_DENIED');
-      if (action.type.startsWith('repeat-time-') && !prompt.isVisible()) throw new Error('PANEL_REQUEST_DENIED');
+      if ((action.type.startsWith('repeat-time-') || action.type === 'repeat-weekly-preview') && !prompt.isVisible())
+        throw new Error('PANEL_REQUEST_DENIED');
       const reply = await assistant.api.action(action);
       if (['cancel', 'restart', 'ack', 'move', 'move-check'].includes(action.type) && isGuideId(action.id))
         guide?.itemChanged(action.id);

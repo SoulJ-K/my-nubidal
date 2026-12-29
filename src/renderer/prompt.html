@@ -134,12 +134,26 @@
 <form id="repeat-time-form" novalidate>
 <h2 id="repeat-time-title">반복 알림 시각 변경</h2><p id="repeat-time-item"></p>
 <fieldset id="repeat-time-fields" aria-label="변경 내용 입력">
-<label for="repeat-time-clock">새 시각 · 24시간 형식</label>
-<input id="repeat-time-clock" type="text" inputmode="text" autocomplete="off" maxlength="5" placeholder="18:30" required>
 <label for="repeat-time-scope">적용 범위</label>
 <select id="repeat-time-scope" required>
 <option value="">적용 범위를 골라 주세요</option><option value="once">이번 회차만</option><option value="series">이번부터 계속</option>
 </select>
+<label for="repeat-time-clock">시각 · 24시간 형식</label>
+<input id="repeat-time-clock" type="text" inputmode="text" autocomplete="off" maxlength="5" placeholder="18:30" required>
+<div id="repeat-day-controls" hidden>
+<label for="repeat-day-pattern">반복 요일</label>
+<select id="repeat-day-pattern">
+<option value="0123456">매일</option><option value="12345">평일 · 월~금</option>
+<option value="06">주말 · 토·일</option><option value="custom">요일 직접 선택</option>
+</select>
+<fieldset id="repeat-custom-days" hidden>
+<legend>반복할 요일</legend>
+<label><input type="checkbox" value="1">월</label><label><input type="checkbox" value="2">화</label>
+<label><input type="checkbox" value="3">수</label><label><input type="checkbox" value="4">목</label>
+<label><input type="checkbox" value="5">금</label><label><input type="checkbox" value="6">토</label>
+<label><input type="checkbox" value="0">일</label>
+</fieldset>
+</div>
 </fieldset>
 <p id="repeat-time-summary" role="status" hidden></p>
 <p id="repeat-time-error" role="alert"></p>

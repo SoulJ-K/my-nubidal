@@ -122,7 +122,7 @@ export class PanelController {
     return this.lastSchedules;
   }
   private pendingPins = new Map<string, string>();
-  private repeatTime?: { token: string; plan: Extract<ReturnType<ReminderService['previewRepeatTime']>, { ok: true }>['plan'] };
+  private repeatTime?: { token: string; plan: Extract<ReturnType<ReminderService['previewRepeatTime' | 'previewRepeatWeekly']>, { ok: true }>['plan'] };
   discardRepeatTime(): void { this.repeatTime = undefined; }
   constructor(private timers: TimerService, private schedules: ReminderService | undefined,
     readonly followups: FollowupService, private stage: () => 'egg' | 'baby',
@@ -285,7 +285,7 @@ export class PanelController {
       const opened = await this.schedules?.openRepeatPages({ kind: card.kind, id: card.id }, 'manual');
       return opened ? { ok: true, message: '' } : { ok: false, message: '웹페이지를 열지 못했어요.' };
     }
-    if (action.type === 'repeat-time-preview' || action.type === 'repeat-time-confirm' || action.type === 'repeat-time-discard')
+    if (action.type === 'repeat-time-preview' || action.type === 'repeat-weekly-preview' || action.type === 'repeat-time-confirm' || action.type === 'repeat-time-discard')
       return this.changeRepeatTime(action);
     this.sync();
     const key={kind:action.kind,id:action.id};
@@ -329,11 +329,12 @@ export class PanelController {
     this.changed();
     return {ok,message:ok ? action.type==='later' ? '다시 알려드릴게요.' : action.type==='done' ? '완료로 기록했어요.' : action.type==='undo' ? '완료를 되돌렸어요.' : action.type==='cancel' ? '일정을 취소했어요.' : '알림을 확인했어요.' : '상태가 바뀌었어요. 현재 목록을 다시 확인해 주세요.'};
   }
-  private changeRepeatTime(action: Extract<PanelAction, { type: 'repeat-time-preview' | 'repeat-time-confirm' | 'repeat-time-discard' }>): PanelReply {
+  private changeRepeatTime(action: Extract<PanelAction, { type: 'repeat-time-preview' | 'repeat-weekly-preview' | 'repeat-time-confirm' | 'repeat-time-discard' }>): PanelReply {
     if (!this.schedules || this.stage() !== 'baby' || action.kind === 'timer') return repeatTimeStale;
-    if (action.type === 'repeat-time-preview') {
+    if (action.type === 'repeat-time-preview' || action.type === 'repeat-weekly-preview') {
       this.discardRepeatTime();
-      const preview = this.schedules.previewRepeatTime({ ...action, kind: action.kind });
+      const target = { ...action, kind: action.kind };
+      const preview = 'days' in target ? this.schedules.previewRepeatWeekly(target) : this.schedules.previewRepeatTime(target);
       if (!preview.ok) return preview;
       const token = randomUUID();
       this.repeatTime = { token, plan: preview.plan };
@@ -343,9 +344,8 @@ export class PanelController {
     if (!pending || pending.token !== action.token || pending.plan.request.id !== action.id ||
         pending.plan.request.kind !== action.kind) return repeatTimeStale;
     this.discardRepeatTime();
-    return action.type === 'repeat-time-discard'
-      ? { ok: true, message: '시각 변경을 취소했어요.' }
-      : this.schedules.changeRepeatTime(pending.plan);
+    if (action.type === 'repeat-time-discard') return { ok: true, message: '변경을 취소했어요.' };
+    return 'updated' in pending.plan ? this.schedules.changeRepeatWeekly(pending.plan) : this.schedules.changeRepeatTime(pending.plan);
   }
   /** Answers to the child's suggestion on a card (D-089). Nothing moves before the user presses 옮기기. */
   private proposalAction(action: Extract<PanelAction, {type:'move'|'move-check'|'decline-proposal'}>): PanelReply {

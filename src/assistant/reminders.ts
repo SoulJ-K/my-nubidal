@@ -1,7 +1,7 @@
-import type { RecurrenceRecord, RepeatTimeScope, ScheduleDraft, SchedulePreview, ScheduleRecord, ScheduleReply, ShortMonthPolicy } from '../shared/schedule';
+import { isWeekdaySelection, type RecurrenceRecord, type RepeatTimeScope, type ScheduleDraft, type SchedulePreview, type ScheduleRecord, type ScheduleReply, type ShortMonthPolicy, type Weekday } from '../shared/schedule';
 import type { SystemDelivery } from '../shared/timer';
 import { ScheduleRepository } from '../storage/schedule-repository';
-import { latestOccurrenceAtOrBefore, nextAfterOccurrence, nextOccurrence, occurrenceOnDay, type Occurrence } from './recurrence';
+import { describeDays, latestOccurrenceAtOrBefore, nextAfterOccurrence, occurrenceOnDay, type Occurrence } from './recurrence';
 import { joinEndTime, parseSchedule } from './time-parser';
 import { calendarDirective } from '../shared/apple-calendar';
 import type { PageTarget } from '../shared/page-link';
@@ -19,12 +19,27 @@ export interface ReminderOptions {
   /** True after the child scene: the parser fills or asks for a missing time (D-091 ①). */
   child?: () => boolean;
 }
-export type RepeatTimeRequest = {
-  id: string; kind: ScheduleRecord['kind']; dueAt: number; clock: string; scope: RepeatTimeScope;
-};
+type RepeatOccurrenceRequest = { id: string; kind: ScheduleRecord['kind']; dueAt: number };
+export type RepeatTimeRequest = RepeatOccurrenceRequest & { clock: string; scope: RepeatTimeScope };
+type RepeatWeeklyRequest = RepeatOccurrenceRequest & { days: string; clock: string };
 type RepeatTimePlan = { request: RepeatTimeRequest; before: string; rule: RecurrenceRecord; to: Occurrence };
+type RepeatWeeklyPlan = {
+  request: RepeatWeeklyRequest; rule: RecurrenceRecord & { days: Weekday[] };
+  updated: { days: Weekday[]; label: string; hour: number; minute: number }; to: Occurrence; occurrenceId: string;
+};
 const dateOf = (row: Occurrence) => row.localDateTime.slice(0, 10);
 const ruleClock = (rule: RecurrenceRecord) => `${pad(rule.hour)}:${pad(rule.minute)}`;
+const wasSkipped = (row: ScheduleRecord) => row.status === 'cancelled' && row.reason === null;
+function skippedRepeatDates(records: readonly ScheduleRecord[]) {
+  const datesByRule = new Map<string, Set<string>>();
+  for (const row of records) {
+    if (!row.recurrence || !wasSkipped(row)) continue;
+    const dates = datesByRule.get(row.recurrence.id) ?? new Set<string>();
+    dates.add(dateOf(row));
+    datesByRule.set(row.recurrence.id, dates);
+  }
+  return datesByRule;
+}
 type RepeatTimeFailure = { ok: false; message: string; repeatTimeStale?: true };
 export const repeatTimeStale = { ok: false, repeatTimeStale: true, message: '회차가 바뀌었거나 시간이 지났어요. 목록에서 다시 열어 주세요.' } as const;
 
@@ -46,12 +61,14 @@ export class ReminderService {
     }
     // A repeat whose pending occurrence was missed announces only the latest missed time (one notice),
     // then continues from the next future occurrence. One-time rows recover as before.
+    const skippedByRule = skippedRepeatDates(store.all());
     for (const rule of store.recurrences()) if (rule.status === 'active') {
       const pending = this.pendingOccurrence(rule.id);
       if (pending && pending.dueAt <= wall) {
-        const latest = latestOccurrenceAtOrBefore(rule, wall);
+        const skippedDates = 'days' in rule ? skippedByRule.get(rule.id) : undefined;
+        const latest = latestOccurrenceAtOrBefore(rule, wall, skippedDates);
         if (latest && dateOf(latest) > dateOf(pending) && latest.dueAt > pending.dueAt) {
-          const skipped = 1 + this.countBetween(rule, pending, latest.dueAt);
+          const skipped = 1 + this.countBetween(rule, pending, latest.dueAt, skippedDates);
           store.reschedule(pending.id, latest);
           if (skipped > 0) this.options.onSkippedOccurrences?.(rule.id, skipped);
         }
@@ -60,10 +77,10 @@ export class ReminderService {
     for (const row of store.all()) if (row.status === 'pending' && row.dueAt <= wall) store.due(row.id, 'recovered', row.dueAt);
     for (const rule of store.recurrences()) if (rule.status === 'active') this.ensureNext(rule, wall);
   }
-  private countBetween(rule: RecurrenceRecord, from: Occurrence, toExclusive: number): number {
+  private countBetween(rule: RecurrenceRecord, from: Occurrence, toExclusive: number, skippedDates?: ReadonlySet<string>): number {
     let count = 0, cursor = from.dueAt;
     for (;;) {
-      const next = nextAfterOccurrence(rule, cursor === from.dueAt ? from : undefined, cursor);
+      const next = nextAfterOccurrence(rule, cursor === from.dueAt ? from : undefined, cursor, skippedDates);
       if (!next || next.dueAt >= toExclusive) return count;
       if (dateOf(next) !== dateOf(from)) count++;
       cursor = next.dueAt;
@@ -72,14 +89,18 @@ export class ReminderService {
   private pendingOccurrence(recurrenceId: string): ScheduleRecord | undefined {
     return this.store.all().find(row => row.recurrence?.id === recurrenceId && row.status === 'pending');
   }
-  /** Keep exactly one pending occurrence per active rule, after `afterMs` and after the latest existing occurrence. */
+  /** Keep one pending occurrence per active rule. A skipped weekday excludes its own date only. */
   private ensureNext(rule: RecurrenceRecord, afterMs: number): void {
     if (rule.status !== 'active' || this.pendingOccurrence(rule.id)) return;
-    const latest = this.store.all().reverse().find(row => row.recurrence?.id === rule.id);
-    const next = nextAfterOccurrence(rule, latest, afterMs);
+    const history = this.store.all().filter(row => row.recurrence?.id === rule.id);
+    const weekly = 'days' in rule;
+    const skippedDates = weekly ? skippedRepeatDates(history).get(rule.id) : undefined;
+    const latest = history.reverse().find(row => !weekly || !wasSkipped(row));
+    const next = nextAfterOccurrence(rule, latest, afterMs, skippedDates);
     if (!next) return;
+    const createdAt = Math.trunc(Math.min(this.now(), afterMs));
     this.store.insert({ id: occurrenceId(rule.id, next), kind: rule.kind, content: rule.content, dueAt: next.dueAt,
-      localDateTime: next.localDateTime, timeZone: rule.timeZone, utcOffsetMinutes: next.utcOffsetMinutes }, Math.trunc(afterMs), rule.id);
+      localDateTime: next.localDateTime, timeZone: rule.timeZone, utcOffsetMinutes: next.utcOffsetMinutes }, createdAt, rule.id);
   }
   oneTimeRecord(id: string): ScheduleRecord | undefined { return this.store.oneTime(id); }
   records(): ScheduleRecord[] { return this.store.all(); }
@@ -95,6 +116,7 @@ export class ReminderService {
     try { rules = new Map(this.recurrences().map(rule => [rule.id, rule])); }
     catch { /* The saved first occurrence is still available. */ }
     let existingIds: Set<string> | undefined;
+    let skippedByRule: ReturnType<typeof skippedRepeatDates> | undefined;
     for (const row of pending) {
       if (!row.recurrence || row.status !== 'pending') continue;
       const rule = rules?.get(row.recurrence.id);
@@ -104,18 +126,21 @@ export class ReminderService {
         continue;
       }
       const dates = [row.dueAt];
-      const preview = { timeZone, dates };
+      const preview: RepeatPreview = { timeZone, dates };
       if (rule?.status === 'active') {
         try {
           let occurrence: Occurrence = row;
           const ids = existingIds ??= new Set(records.map(record => record.id));
+          const skippedDates = 'days' in rule ? (skippedByRule ??= skippedRepeatDates(records)).get(rule.id) : undefined;
           while (dates.length < 3) {
-            const next = nextAfterOccurrence(rule, occurrence, occurrence.dueAt);
+            const next = nextAfterOccurrence(rule, occurrence, occurrence.dueAt, skippedDates);
             // A large move west can revisit an occurrence ID already used by history.
             if (!next || ids.has(occurrenceId(rule.id, next))) break;
             dates.push(next.dueAt);
             occurrence = next;
           }
+          if ('days' in rule && timeZone === rule.timeZone && -new Date(row.dueAt).getTimezoneOffset() === row.utcOffsetMinutes)
+            preview.weekly = { days: rule.days, clock: ruleClock(rule) };
           this.repeatPreviewCache.set(row.recurrence, { rule, preview });
         } catch { /* Keep dates already available for this item and continue with the other rules. */ }
       }
@@ -261,7 +286,7 @@ export class ReminderService {
     return { ok: true, message: `${dateOf(row)} · ${row.localDateTime.slice(11)} → ${request.clock}\n${summary}`,
       plan: { request, before: row.localDateTime, rule, to } };
   }
-  private pendingOccurrenceForEdit(request: RepeatTimeRequest): ScheduleRecord | undefined {
+  private pendingOccurrenceForEdit(request: RepeatOccurrenceRequest): ScheduleRecord | undefined {
     const now = this.now();
     return this.store.all().find(row => row.id === request.id && row.kind === request.kind &&
       row.status === 'pending' && row.dueAt === request.dueAt && row.dueAt > now);
@@ -270,7 +295,8 @@ export class ReminderService {
     const reply = this.store.transaction(() => {
       const current = this.previewRepeatTime(plan.request);
       if (!current.ok || current.plan.before !== plan.before || current.plan.to.dueAt !== plan.to.dueAt ||
-          current.plan.rule.id !== plan.rule.id || current.plan.rule.hour !== plan.rule.hour || current.plan.rule.minute !== plan.rule.minute)
+          current.plan.rule.id !== plan.rule.id || current.plan.rule.label !== plan.rule.label ||
+          current.plan.rule.hour !== plan.rule.hour || current.plan.rule.minute !== plan.rule.minute)
         return repeatTimeStale;
       if (!this.store.reschedule(plan.request.id, plan.to)) return repeatTimeStale;
       if (plan.request.scope === 'series' && ruleClock(plan.rule) !== plan.request.clock) {
@@ -279,6 +305,59 @@ export class ReminderService {
       }
       const scope = plan.request.scope === 'once' ? '이번 회차만' : '이번부터 계속';
       return { ok: true, message: `${plan.rule.content} · ${scope} ${plan.to.localDateTime.slice(11)}으로 바꿨어요.` };
+    });
+    if (reply.ok) this.changed();
+    return reply;
+  }
+
+  previewRepeatWeekly(request: RepeatWeeklyRequest): { ok: true; message: string; plan: RepeatWeeklyPlan } | RepeatTimeFailure {
+    if (!this.isChild()) return { ok: false, message: '어린이가 된 뒤에 반복 알림을 바꿀 수 있어요.' };
+    if (!isWeekdaySelection(request.days)) return { ok: false, message: '반복할 요일을 하나 이상 골라 주세요.' };
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(request.clock))
+      return { ok: false, message: '새 시각을 24시간 형식으로 입력해 주세요. 예: 18:30' };
+    const row = this.pendingOccurrenceForEdit(request);
+    if (!row?.recurrence) return repeatTimeStale;
+    const rule = this.store.recurrences().find(entry => entry.id === row.recurrence!.id && entry.status === 'active');
+    if (!rule) return repeatTimeStale;
+    if (!('days' in rule)) return { ok: false, message: '매달 같은 날짜에 반복하는 알림이에요. 요일 변경은 주간 반복에 사용할 수 있어요.' };
+    const sameClock = ruleClock(rule) === request.clock;
+    if ([...rule.days].sort().join('') === request.days && sameClock)
+      return { ok: false, message: '이미 같은 요일과 시각에 반복하고 있어요.' };
+    const day = new Date(row.dueAt);
+    if (new Intl.DateTimeFormat().resolvedOptions().timeZone !== rule.timeZone || -day.getTimezoneOffset() !== row.utcOffsetMinutes)
+      return { ok: false, message: '반복을 등록할 때의 시간대에서 다시 시도해 주세요.' };
+
+    const days = [...request.days].map(Number) as Weekday[];
+    const [hour, minute] = request.clock.split(':').map(Number);
+    const updated = { days, label: describeDays(days), hour, minute };
+    const otherRows = this.store.all().filter(record => record.id !== row.id);
+    const latest = otherRows.reverse().find(record => record.recurrence?.id === rule.id && !wasSkipped(record));
+    const skippedDates = skippedRepeatDates(otherRows).get(rule.id);
+    const usedIds = new Set(otherRows.map(record => record.id));
+    let to = nextAfterOccurrence(updated, latest, this.now(), skippedDates);
+    while (to && usedIds.has(occurrenceId(rule.id, to))) to = nextAfterOccurrence(updated, undefined, to.dueAt, skippedDates);
+    // A day-only edit can keep a one-off time if its day is still the first eligible day.
+    if (sameClock && days.includes(day.getDay() as Weekday) && !skippedDates?.has(dateOf(row)) &&
+        (!latest || row.dueAt > latest.dueAt && dateOf(row) > dateOf(latest)) &&
+        (!to || dateOf(row) <= dateOf(to))) to = row;
+    if (!to) return { ok: false, message: '다음 회차를 찾지 못했어요. 시간대를 확인해 주세요.' };
+    const nextId = dateOf(row) === dateOf(to) ? row.id : occurrenceId(rule.id, to);
+    return { ok: true,
+      message: `${rule.label} ${ruleClock(rule)} → ${updated.label} ${request.clock}\n다음 회차 ${to.localDateTime}`,
+      plan: { request, rule, updated, to, occurrenceId: nextId } };
+  }
+  changeRepeatWeekly(plan: RepeatWeeklyPlan): ScheduleReply & { repeatTimeStale?: true; repeatOccurrenceId?: string } {
+    const reply = this.store.transaction(() => {
+      const current = this.previewRepeatWeekly(plan.request);
+      const changedAt = Math.trunc(this.now());
+      if (!current.ok || current.plan.rule.id !== plan.rule.id ||
+          current.plan.rule.days.join('') !== plan.rule.days.join('') ||
+          ruleClock(current.plan.rule) !== ruleClock(plan.rule) || current.plan.to.dueAt !== plan.to.dueAt ||
+          current.plan.occurrenceId !== plan.occurrenceId || plan.to.dueAt <= changedAt) return repeatTimeStale;
+      if (!this.store.reschedule(plan.request.id, plan.to, { id: plan.occurrenceId, changedAt })) return repeatTimeStale;
+      if (!this.store.changeWeeklyRecurrence(plan.rule.id, plan.updated)) throw new Error('REPEAT_WEEKLY_CHANGE_FAILED');
+      return { ok: true, message: `${plan.rule.content} · ${plan.updated.label} ${plan.request.clock}에 알려 드려요.`,
+        repeatOccurrenceId: plan.occurrenceId };
     });
     if (reply.ok) this.changed();
     return reply;

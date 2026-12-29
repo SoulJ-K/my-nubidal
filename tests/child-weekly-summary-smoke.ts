@@ -347,6 +347,34 @@ app.whenReady().then(async () => {
     assert.equal(await run("document.querySelector('#bundle-auto-open').checked"), false, 'next occurrence keeps the setting');
     await run("document.querySelector('#bundle-close').click()");
   }
+  const nextKey = `${nextRepeat.kind}:${nextRepeat.id}`;
+  await waitFor(`${article(nextKey)}?.querySelector('[data-repeat-time]')?.textContent === '반복 변경'`);
+  await run(`${article(nextKey)}.querySelector('[data-repeat-time]').click()`);
+  await waitFor("document.querySelector('#repeat-time-editor').open && document.querySelector('#repeat-day-pattern').value === '0123456'");
+  assert.equal(await run("document.querySelector('#repeat-time-clock').value"), '09:00');
+  assert.equal(await run("document.querySelector('#repeat-time-scope').value"), 'series');
+  await run(`(() => {
+    const scope = document.querySelector('#repeat-time-scope');
+    scope.value = 'once'; scope.dispatchEvent(new Event('change'));
+  })()`);
+  assert.equal(await run("document.querySelector('#repeat-day-controls').hidden"), true);
+  await run(`(() => {
+    const scope = document.querySelector('#repeat-time-scope');
+    scope.value = 'series'; scope.dispatchEvent(new Event('change'));
+    const pattern = document.querySelector('#repeat-day-pattern');
+    pattern.value = '06'; pattern.dispatchEvent(new Event('change'));
+    document.querySelector('#repeat-time-clock').value = '11:40';
+    document.querySelector('#repeat-time-save').click();
+  })()`);
+  await waitFor("document.querySelector('#repeat-time-summary').textContent.includes('2027-01-02 11:40')");
+  assert.equal(schedules.recurrences()[0].label, '매일');
+  await run("document.querySelector('#repeat-time-save').click()");
+  await waitFor("!document.querySelector('#repeat-time-editor').open && document.activeElement.matches('[data-repeat-time]')");
+  const weekend = schedules.records().find(row => row.recurrence && row.status === 'pending')!;
+  assert.equal(weekend.localDateTime, '2027-01-02 11:40');
+  assert.equal(weekend.recurrence?.label, '주말');
+  assert.equal(weekend.recurrence?.id, nextRepeat.recurrence?.id);
+  if (process.platform === 'darwin') assert.equal(fixture.controller.readBundle({id: weekend.id, kind: weekend.kind})?.details.autoOpen, false);
   await run('window.timerPanel.close()');
   await waitFor("document.querySelector('#today-summary').hidden");
 

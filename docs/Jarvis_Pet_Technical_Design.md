@@ -103,6 +103,8 @@ Electron으로 데스크톱 창과 운영체제 기능을 연결하고, TypeScri
 
 **주요 구현:** [반복 계산](../src/assistant/recurrence.ts), [일정 저장](../src/storage/schedule-repository.ts)
 
+주간 반복 변경은 기존 반복 규칙의 식별값을 유지하면서 요일·시각·다음 대기 회차를 한 번에 저장한다. 날짜가 바뀌면 새 날짜에 맞는 회차 식별값을 사용한다. 건너뛴 주간 회차는 그 날짜만 제외하며, 다른 날짜의 알림은 새 규칙에 따라 찾는다. 확인 전에 회차나 규칙이 달라졌으면 목록에서 다시 열도록 안내한다.
+
 **관련 검사:** [반복](../tests/recurrence.test.ts), [재시작](../tests/schedule-restart.test.ts)
 
 ### 결과 확인·재알림·완료 되돌리기
