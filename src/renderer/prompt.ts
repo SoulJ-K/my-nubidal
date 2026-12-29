@@ -69,6 +69,10 @@
   const repeatForm = document.querySelector<HTMLFormElement>('#repeat-time-form')!;
   const repeatClock = document.querySelector<HTMLInputElement>('#repeat-time-clock')!;
   const repeatScope = document.querySelector<HTMLSelectElement>('#repeat-time-scope')!;
+  const repeatDayControls = document.querySelector<HTMLElement>('#repeat-day-controls')!;
+  const repeatDayPattern = document.querySelector<HTMLSelectElement>('#repeat-day-pattern')!;
+  const repeatCustomDays = document.querySelector<HTMLFieldSetElement>('#repeat-custom-days')!;
+  const repeatDayBoxes = Array.from(repeatCustomDays.querySelectorAll<HTMLInputElement>('input'));
   const repeatFields = document.querySelector<HTMLFieldSetElement>('#repeat-time-fields')!;
   const repeatSummary = document.querySelector<HTMLElement>('#repeat-time-summary')!;
   const repeatError = document.querySelector<HTMLElement>('#repeat-time-error')!;
@@ -77,7 +81,10 @@
   const repeatClose = document.querySelector<HTMLButtonElement>('#repeat-time-close')!;
   const listTitle = document.querySelector<HTMLElement>('#list-title')!;
   const repeatListStatus = document.querySelector<HTMLElement>('#repeat-time-list-status')!;
-  type RepeatEditTarget = { id: string; kind: 'alarm' | 'reminder'; dueAt: number };
+  type RepeatEditTarget = {
+    id: string; kind: 'alarm' | 'reminder'; dueAt: number;
+    weekly?: import('../shared/assistant-panel').RepeatPreview['weekly'];
+  };
   let repeatEdit: (RepeatEditTarget & { token?: string; requestButton?: HTMLButtonElement }) | undefined;
   const defaultPlaceholder = input.placeholder;
   const practiceTaskPlaceholder = '예: 오늘 책 읽기 추가해 줘';
@@ -1114,15 +1121,16 @@
           if (row.repeatPreview) item.append(renderRepeatPreview(row.repeatPreview));
           item.append(actions);
           if (row.canChangeRepeatTime && row.kind !== 'timer') {
+            const weekly = row.repeatPreview?.weekly;
             const edit = document.createElement('button');
-            edit.type = 'button'; edit.className = 'secondary'; edit.textContent = '시각 변경';
-            edit.setAttribute('aria-label', `${row.title} 반복 알림 시각 변경`);
+            edit.type = 'button'; edit.className = 'secondary'; edit.textContent = weekly ? '반복 변경' : '시각 변경';
+            edit.setAttribute('aria-label', `${row.title} ${weekly ? '반복 변경' : '반복 알림 시각 변경'}`);
             edit.dataset.repeatTime = `${row.kind}:${row.id}`;
             const feedback = document.createElement('p');
             feedback.className = 'detail repeat-time-feedback';
             feedback.setAttribute('role', 'status');
             edit.onclick = () => {
-              if (row.kind !== 'timer') openRepeatEditor({ id: row.id, kind: row.kind, dueAt: row.dueAt }, row.title);
+              if (row.kind !== 'timer') openRepeatEditor({ id: row.id, kind: row.kind, dueAt: row.dueAt, weekly }, row.title);
             };
             actions.prepend(edit);
             item.append(feedback);
@@ -1206,7 +1214,16 @@
     const time = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }).format(target.dueAt);
     document.querySelector('#repeat-time-item')!.textContent = `${title} · ${detail ?? `이번 회차 ${time}`}`;
     repeatForm.reset();
-    repeatClock.value = clock;
+    repeatClock.value = clock || target.weekly?.clock || '';
+    document.querySelector('#repeat-time-title')!.textContent = target.weekly ? '반복 변경' : '반복 알림 시각 변경';
+    if (target.weekly) {
+      repeatScope.value = 'series';
+      const active = [...target.weekly.days].sort().join('');
+      repeatDayPattern.value = Array.from(repeatDayPattern.options).some(option => option.value === active) ? active : 'custom';
+      for (const box of repeatDayBoxes) box.checked = active.includes(box.value);
+      repeatCustomDays.hidden = repeatDayPattern.value !== 'custom';
+    }
+    repeatDayControls.hidden = !target.weekly;
     renderRepeatEditor();
     repeatEditor.showModal();
     (requestButton ? repeatScope : repeatClock).focus();
@@ -1215,6 +1232,12 @@
     return Array.from(document.querySelectorAll<HTMLButtonElement>('[data-repeat-time]'))
       .find(button => button.dataset.repeatTime === `${kind}:${id}`);
   }
+  repeatScope.onchange = () => { repeatDayControls.hidden = !repeatEdit?.weekly || repeatScope.value !== 'series'; };
+  repeatDayPattern.onchange = () => {
+    const preset = repeatDayPattern.value;
+    repeatCustomDays.hidden = preset !== 'custom';
+    if (preset !== 'custom') for (const box of repeatDayBoxes) box.checked = preset.includes(box.value);
+  };
   function renderRepeatEditor(summary = '', error = '', waiting = false) {
     const confirm = Boolean(repeatEdit?.token);
     repeatFields.hidden = confirm; repeatFields.disabled = waiting || confirm;
@@ -1283,6 +1306,15 @@
     if (!edit || repeatSave.disabled) return;
     const { id, kind, dueAt, token } = edit;
     const scope = repeatScope.value, clock = repeatClock.value.trim();
+    const editWeekly = Boolean(edit.weekly) && scope === 'series';
+    const days = repeatDayPattern.value === 'custom'
+      ? repeatDayBoxes.filter(box => box.checked).map(box => box.value).sort().join('')
+      : repeatDayPattern.value;
+    if (!token && editWeekly && !days) {
+      renderRepeatEditor('', '반복할 요일을 하나 이상 골라 주세요.');
+      repeatDayBoxes[0].focus();
+      return;
+    }
     if (!token && !/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) {
       renderRepeatEditor('', '새 시각을 18:30처럼 적어 주세요.');
       repeatClock.focus();
@@ -1297,7 +1329,8 @@
     try {
       const reply = await window.assistantPanel.action(token
         ? { type: 'repeat-time-confirm', id, kind, token }
-        : { type: 'repeat-time-preview', id, kind, dueAt, clock, scope: scope === 'once' ? 'once' : 'series' });
+        : editWeekly ? { type: 'repeat-weekly-preview', id, kind, dueAt, days, clock }
+          : { type: 'repeat-time-preview', id, kind, dueAt, clock, scope: scope === 'once' ? 'once' : 'series' });
       if (repeatEdit !== edit) return;
       if (reply.repeatTimeStale) {
         edit.token = undefined;
@@ -1307,6 +1340,7 @@
       }
       if (token && reply.ok) {
         edit.token = undefined;
+        if (reply.repeatOccurrenceId) edit.id = reply.repeatOccurrenceId;
         await refresh();
         if (repeatEdit === edit) closeRepeatEditor(true, reply.message);
         return;

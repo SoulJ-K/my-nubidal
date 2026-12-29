@@ -102,7 +102,8 @@ export function nextOccurrence(rule: OccurrenceClock, afterMs: number): Occurren
 }
 
 /** Match the scheduler's used-date check against the saved local date, even after a time-zone change. */
-export function nextAfterOccurrence(rule: OccurrenceClock, previous: Occurrence | undefined, afterMs: number): Occurrence | null {
+export function nextAfterOccurrence(rule: OccurrenceClock, previous: Occurrence | undefined, afterMs: number,
+  skippedDates?: ReadonlySet<string>): Occurrence | null {
   const reference = Math.max(afterMs, previous?.dueAt ?? afterMs);
   if ('dayOfMonth' in rule && previous) {
     // A timezone change can put the saved instant in a different month. A used month stays used.
@@ -110,14 +111,22 @@ export function nextAfterOccurrence(rule: OccurrenceClock, previous: Occurrence 
     const firstOfNextMonth = new Date(year, month, 1).getTime();
     return nextOccurrence(rule, Math.max(reference, firstOfNextMonth - 1));
   }
-  const next = nextOccurrence(rule, reference);
-  return next && previous && next.localDateTime.slice(0, 10) === previous.localDateTime.slice(0, 10)
-    ? nextOccurrence(rule, next.dueAt) : next;
+  const previousDate = previous?.localDateTime.slice(0, 10);
+  let next = nextOccurrence(rule, reference);
+  while (next) {
+    const date = next.localDateTime.slice(0, 10);
+    if (date !== previousDate && !skippedDates?.has(date)) break;
+    next = nextOccurrence(rule, next.dueAt);
+  }
+  return next;
 }
 
 /** Latest allowed occurrence at or before `atMs`, for missed-run recovery. */
-export function latestOccurrenceAtOrBefore(rule: OccurrenceClock, atMs: number): Occurrence | null {
-  return findOccurrence(rule, atMs, -1);
+export function latestOccurrenceAtOrBefore(rule: OccurrenceClock, atMs: number, skippedDates?: ReadonlySet<string>): Occurrence | null {
+  let latest = findOccurrence(rule, atMs, -1);
+  while (latest && skippedDates?.has(latest.localDateTime.slice(0, 10)))
+    latest = findOccurrence(rule, latest.dueAt - 1, -1);
+  return latest;
 }
 
 function findOccurrence(rule: OccurrenceClock, referenceMs: number, direction: 1 | -1): Occurrence | null {

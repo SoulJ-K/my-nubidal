@@ -1,4 +1,5 @@
 import type { PanelAction, TimerMenu } from '../shared/assistant-panel';
+import { isWeekdaySelection } from '../shared/schedule';
 export function requestId(value: unknown): string {
   if (typeof value !== 'string' || !/^[\w-]{1,80}$/.test(value)) throw new Error('INVALID_ID');
   return value;
@@ -29,6 +30,12 @@ export function panelAction(value: unknown): PanelAction {
         typeof input.clock !== 'string' || input.clock.length > 5 ||
         (input.scope !== 'once' && input.scope !== 'series')) throw new Error('INVALID_ACTION');
     return { kind, id, type, dueAt: input.dueAt, clock: input.clock, scope: input.scope };
+  }
+  if (kind !== 'timer' && type === 'repeat-weekly-preview') {
+    if (typeof input.dueAt !== 'number' || !Number.isSafeInteger(input.dueAt) || !isWeekdaySelection(input.days) ||
+        typeof input.clock !== 'string' || input.clock.length > 5)
+      throw new Error('INVALID_ACTION');
+    return { kind, id, type, dueAt: input.dueAt, days: input.days, clock: input.clock };
   }
   if (kind !== 'timer' && (type === 'repeat-time-confirm' || type === 'repeat-time-discard'))
     return { kind, id, type, token: requestId(input.token) };

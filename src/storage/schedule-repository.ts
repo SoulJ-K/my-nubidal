@@ -1,7 +1,7 @@
 import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
-import { readStoredRecurrence, type RecurrenceRecord, type ScheduleDraft, type ScheduleRecord } from '../shared/schedule';
+import { readStoredRecurrence, type RecurrenceRecord, type ScheduleDraft, type ScheduleRecord, type Weekday } from '../shared/schedule';
 import type { SystemDelivery } from '../shared/timer';
 import { normalizePageUrl } from '../shared/page-link';
 import { readLinkBundle, type LinkSnapshot } from '../shared/bundle-links';
@@ -256,10 +256,14 @@ export class ScheduleRepository {
     this.db.prepare("UPDATE schedule_apps SET owner_id=? WHERE scope='schedule' AND owner_id=?").run(newId, oldId);
     this.db.prepare("UPDATE schedule_link_bundles SET owner_id=? WHERE scope='schedule' AND owner_id=?").run(newId, oldId);
   }
-  /** Move a still-pending occurrence of the same rule, retaining its identity and shared page. */
-  reschedule(id: string, occurrence: { dueAt: number; localDateTime: string; utcOffsetMinutes: number }): boolean {
-    return this.db.prepare("UPDATE schedules SET due_at=?, local_date_time=?, utc_offset_minutes=? WHERE id=? AND status='pending' AND recurrence_id IS NOT NULL")
-      .run(occurrence.dueAt, occurrence.localDateTime, occurrence.utcOffsetMinutes, id).changes === 1;
+  /** Move a pending occurrence, keeping links on the same rule even when the occurrence ID changes. */
+  reschedule(id: string, occurrence: { dueAt: number; localDateTime: string; utcOffsetMinutes: number },
+    replacement?: { id: string; changedAt: number }): boolean {
+    // Older skips used the skipped occurrence's future time when creating the next row.
+    return this.db.prepare(`UPDATE schedules SET id=?, due_at=?, local_date_time=?, utc_offset_minutes=?,
+      created_at=MIN(created_at, COALESCE(?, created_at)) WHERE id=? AND status='pending' AND recurrence_id IS NOT NULL`)
+      .run(replacement?.id ?? id, occurrence.dueAt, occurrence.localDateTime, occurrence.utcOffsetMinutes,
+        replacement?.changedAt ?? null, id).changes === 1;
   }
   due(id: string, reason: ScheduleRecord['reason'], expectedDueAt?: number): boolean {
     return this.db.prepare("UPDATE schedules SET status='due', reason=? WHERE id=? AND status='pending' AND due_at=coalesce(?, due_at)")
@@ -292,6 +296,10 @@ export class ScheduleRepository {
   }
   changeRecurrenceTime(id: string, hour: number, minute: number): boolean {
     return this.db.prepare("UPDATE recurrences SET hour=?, minute=? WHERE id=? AND status='active'").run(hour, minute, id).changes === 1;
+  }
+  changeWeeklyRecurrence(id: string, rule: { days: readonly Weekday[]; label: string; hour: number; minute: number }): boolean {
+    return this.db.prepare("UPDATE recurrences SET days=?, label=?, hour=?, minute=? WHERE id=? AND status='active' AND day_of_month IS NULL")
+      .run(rule.days.join(''), rule.label, rule.hour, rule.minute, id).changes === 1;
   }
   stopRecurrence(id: string): boolean {
     return this.db.prepare("UPDATE recurrences SET status='stopped' WHERE id=? AND status='active'").run(id).changes === 1;

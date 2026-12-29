@@ -97,6 +97,9 @@ select { width:100%; min-height:44px; padding:8px; font:inherit; color:var(--ink
 .repeat-pages input { flex:none; width:18px; height:18px; min-height:0; padding:0; margin:0; accent-color:var(--accent); }
 .repeat-pages .detail { margin:4px 0 0 27px; }
 #repeat-time-fields { border:0; margin:0; padding:0; min-width:0; }
+#repeat-custom-days { display:flex; flex-wrap:wrap; gap:8px 12px; border:0; padding:6px 0; margin:10px 0 0; }
+#repeat-time-editor #repeat-custom-days label { display:flex; align-items:center; gap:5px; margin:0; min-height:32px; }
+#repeat-custom-days input[type=checkbox] { width:18px; height:18px; min-height:0; margin:0; accent-color:var(--ink); }
 #repeat-time-summary { white-space:pre-line; font-weight:600; padding:10px 12px; border-radius:12px; background:#e9f1ec; }
 .repeat-time-feedback:empty { margin:0; }
 #repeat-time-list-status:empty { margin:0; }

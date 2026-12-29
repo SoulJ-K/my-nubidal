@@ -97,6 +97,119 @@ function fixture(t: test.TestContext) {
 }
 const pendingOf = (rows: ScheduleRecord[], ruleId: string) => rows.filter(r => r.recurrence?.id === ruleId && r.status === 'pending');
 
+test('changing repeat days and time together preserves links and history across restart', t => inZone('Asia/Seoul', () => {
+  const f = fixture(t);
+  f.set(new Date(2026, 8, 25, 17).getTime());
+  f.register('check', '매일 18:30 퇴실 확인 리마인더');
+  const url = 'https://example.test/check';
+  const pending = () => pendingOf(f.service.records(), 'check')[0];
+  const friday = pending();
+  assert.ok(f.store.setPageUrl(friday, url, false));
+  f.set(friday.dueAt);
+  f.service.tick();
+  const original = pending();
+  assert.equal(original.localDateTime, '2026-09-26 18:30');
+  const request = { id: original.id, kind: original.kind, dueAt: original.dueAt, days: '12345', clock: '17:45' };
+  const preview = f.service.previewRepeatWeekly(request);
+  assert.ok(preview.ok);
+  assert.match(preview.message, /매일 18:30 → 평일 17:45[\s\S]*2026-09-28 17:45/);
+  assert.equal(pending().id, original.id, 'preview leaves the current occurrence unchanged');
+  const failUpdate = t.mock.method(f.store, 'changeWeeklyRecurrence', () => false);
+  assert.throws(() => f.service.changeRepeatWeekly(preview.plan), /REPEAT_WEEKLY_CHANGE_FAILED/);
+  assert.equal(pending().id, original.id);
+  assert.equal(f.service.recurrences()[0].label, '매일');
+  failUpdate.mock.restore();
+  assert.ok(f.service.changeRepeatWeekly(preview.plan).ok);
+  assert.equal(f.service.changeRepeatWeekly(preview.plan).ok, false);
+  assert.equal(pending().id, 'check-20260928');
+  assert.equal(f.service.records().find(row => row.id === friday.id)?.status, 'due');
+  f.restart();
+  const next = pending();
+  assert.equal(next.localDateTime, '2026-09-28 17:45');
+  assert.deepEqual(next.recurrence, { id: 'check', label: '평일' });
+  assert.equal(f.store.pageUrl(next), url);
+  assert.equal(f.store.autoOpenPages('check'), false);
+  f.set(next.dueAt);
+  f.service.tick();
+  assert.equal(pending().localDateTime, '2026-09-29 17:45');
+}));
+
+test('keeping the first day preserves a one-off time and can still broaden to daily', t => inZone('Asia/Seoul', () => {
+  const f = fixture(t);
+  f.register('check', '매일 18:30 물 알람');
+  const row = pendingOf(f.service.records(), 'check')[0];
+  const once = f.service.previewRepeatTime({ ...row, clock: '19:00', scope: 'once' });
+  assert.ok(once.ok && f.service.changeRepeatTime(once.plan).ok);
+  const changed = pendingOf(f.service.records(), 'check')[0];
+  const weekend = f.service.previewRepeatWeekly({ ...changed, days: '06', clock: '18:30' });
+  assert.ok(weekend.ok && f.service.changeRepeatWeekly(weekend.plan).ok);
+  assert.equal(pendingOf(f.service.records(), 'check')[0].localDateTime, '2026-09-26 19:00');
+  f.set(changed.dueAt);
+  assert.equal(f.service.previewRepeatWeekly({ ...changed, days: '12345', clock: '18:30' }).ok, false);
+  f.service.tick();
+  const sunday = pendingOf(f.service.records(), 'check')[0];
+  const daily = f.service.previewRepeatWeekly({ ...sunday, days: '0123456', clock: '18:30' });
+  assert.ok(daily.ok && f.service.changeRepeatWeekly(daily.plan).ok);
+  assert.equal(pendingOf(f.service.records(), 'check')[0].localDateTime, '2026-09-27 18:30');
+  f.register('monthly', '매월 28일 10:00 월간 확인 알람');
+  const monthly = pendingOf(f.service.records(), 'monthly')[0];
+  assert.match(f.service.previewRepeatWeekly({ ...monthly, days: '06', clock: '10:00' }).message, /주간 반복/);
+}));
+
+test('skipping Saturday does not push a newly selected Friday to the following Monday', t => inZone('Asia/Seoul', () => {
+  const f = fixture(t);
+  f.set(new Date(2026, 9, 16, 10).getTime());
+  f.register('check', '주말 18:30 확인 알람');
+  const pending = () => pendingOf(f.service.records(), 'check')[0];
+  const saturday = pending();
+  assert.equal(saturday.localDateTime, '2026-10-17 18:30');
+  assert.ok(f.service.cancel(saturday.id).ok);
+  // A saved row from before this fix carries the skipped Saturday as its creation time.
+  const oldStore = new DatabaseSync(scheduleDatabasePath(f.directory));
+  try {
+    oldStore.prepare('UPDATE schedules SET created_at = ? WHERE id = ?').run(saturday.dueAt, pending().id);
+  } finally { oldStore.close(); }
+  const preview = f.service.previewRepeatWeekly({ ...pending(), days: '12345', clock: '17:30' });
+  assert.ok(preview.ok);
+  assert.match(preview.message, /다음 회차 2026-10-16 17:30/);
+  assert.ok(f.service.changeRepeatWeekly(preview.plan).ok);
+  assert.equal(pending().localDateTime, '2026-10-16 17:30');
+  assert.ok(pending().createdAt < pending().dueAt);
+  f.set(pending().dueAt);
+  f.service.tick();
+  assert.deepEqual(f.notified, ['2026-10-16 17:30']);
+  assert.equal(pending().localDateTime, '2026-10-19 17:30');
+  assert.equal(f.service.records().find(row => row.id === saturday.id)?.status, 'cancelled');
+}));
+
+test('an explicitly skipped day stays skipped in previews, subsequent scheduling and recovery', t => inZone('Asia/Seoul', () => {
+  const at = (day: number, hour = 17, minute = 30) => new Date(2026, 9, day, hour, minute).getTime();
+  for (const { restartAt, recovered, next, skipped } of [
+    { restartAt: at(17, 20), recovered: '2026-10-16 17:30', next: '2026-10-18 17:30', skipped: [] },
+    { restartAt: at(19, 10, 0), recovered: '2026-10-18 17:30', next: '2026-10-19 17:30', skipped: [['daily', 1]] },
+  ]) {
+    const f = fixture(t);
+    f.set(at(15, 10, 0)); // Thursday, before the cancelled Saturday and the new Thursday/Friday.
+    f.register('daily', '주말 18:30 확인 알람');
+    const pending = () => pendingOf(f.service.records(), 'daily')[0];
+    const saturday = pending();
+    assert.ok(f.service.cancel(saturday.id).ok);
+    const preview = f.service.previewRepeatWeekly({ ...pending(), days: '0123456', clock: '17:30' });
+    assert.ok(preview.ok && f.service.changeRepeatWeekly(preview.plan).ok);
+    assert.deepEqual(f.service.repeatPreviews([pending()], f.service.records()).get(pending().id)?.dates,
+      [at(15), at(16), at(18)]);
+    f.set(at(15));
+    f.service.tick();
+    assert.equal(pending().localDateTime, '2026-10-16 17:30');
+    f.set(restartAt);
+    f.restart();
+    assert.ok(f.service.records().some(row => row.localDateTime === recovered && row.reason === 'recovered'));
+    assert.deepEqual(f.skipped, skipped);
+    assert.equal(f.service.records().find(row => row.id === saturday.id)?.status, 'cancelled');
+    assert.equal(pending().localDateTime, next);
+  }
+}));
+
 test('progress list shows upcoming dates only for the child and the active repeat’s fresh pending row', t => inZone('Asia/Seoul', () => {
   const f = fixture(t);
   let now = saturday9();
@@ -118,7 +231,8 @@ test('progress list shows upcoming dates only for the child and the active repea
   const dates = (days: number[]) => days.map(day => new Date(2026, 8, day, 17).getTime());
   const [first] = previewItems();
   assert.deepEqual(previewItems().map(row => row.id), ['daily-20260926']);
-  assert.deepEqual(first.repeatPreview, { timeZone: 'Asia/Seoul', dates: dates([26, 27, 28]) });
+  assert.deepEqual(first.repeatPreview, { timeZone: 'Asia/Seoul', dates: dates([26, 27, 28]),
+    weekly: { days: [0, 1, 2, 3, 4, 5, 6], clock: '17:00' } });
   assert.equal(previewItems()[0].repeatPreview, first.repeatPreview, 'unchanged lists reuse the computed dates');
   assert.equal(f.service.records().length, 2, 'reading the preview does not create future rows');
 

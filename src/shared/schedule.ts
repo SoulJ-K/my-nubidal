@@ -3,6 +3,9 @@ import type { SystemDelivery } from './timer';
 
 /** JavaScript weekday: 0 is Sunday. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export function isWeekdaySelection(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && /^0?1?2?3?4?5?6?$/.exec(value)?.[0] === value;
+}
 export type ShortMonthPolicy = 'skip' | 'last-day';
 export type RecurrencePattern =
   | { days: Weekday[] }
