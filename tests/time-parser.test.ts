@@ -53,6 +53,106 @@ test('a second date or clock is refused without consuming look-alike words in th
   assert.match(monthly.message, /한 번씩만/);
 }));
 
+test('a contextual request uses the requested alarm time, day and action', () => inZone('Asia/Seoul', () => {
+  for (const [input, time, content] of [
+    ['6시 반에 미팅 잡혔어. 20분에 알람해줘.', '2026-10-16 18:20', '6시 반에 미팅 잡혔어'],
+    ['내일 17:30 공연이야. 15분에 리마인더 해줘', '2026-10-17 17:15', '내일 17:30 공연이야'],
+    ['내일 오후 3시에 출발하는데 오후 2시에 신분증 챙기라고 알려줘', '2026-10-17 14:00', '신분증 챙기라고'],
+    ['오늘은 외근이야. 내일 오전 8시에 서류 챙기라고 알려줘', '2026-10-17 08:00', '서류 챙기라고'],
+    ['내일 오븐 쓸 거야. 20분 뒤에 반죽 확인 알려줘', '2026-10-16 10:20', '반죽 확인'],
+    ['내일 오후 6시에는 약속. 모레 오후 5시에 택배 확인 알려줘', '2026-10-18 17:00', '택배 확인'],
+    ['내일 오후 6시에 약속이 있어. 모레 오후 5시 장보기 일정 추가해줘', '2026-10-18 17:00', '장보기'],
+  ]) {
+    const preview = parseSchedule('context', input, base(), { child: true });
+    assert.ok(preview.ok, `${input}: ${preview.message}`);
+    assert.equal(preview.draft.localDateTime, time);
+    assert.equal(preview.draft.content, content);
+  }
+  const ambiguous = parseSchedule('context', '내일 6시 반에 미팅 잡혔어. 20분에 알람해줘', base(), { child: true });
+  assert.ok(!ambiguous.ok && ambiguous.clarification);
+  assert.deepEqual(ambiguous.clarification.choices.map(choice => choice.label), ['오전 6:20', '오후 6:20']);
+  const chosen = parseSchedule('context', ambiguous.clarification.choices[1].input, base(), { child: true });
+  assert.ok(chosen.ok);
+  assert.equal(chosen.draft.localDateTime, '2026-10-17 18:20');
+  assert.match(chosen.draft.content, /미팅/);
+  for (const input of [
+    '이번 주말 오후 3시에 등산. 오전 8시에 알람해줘',
+    '내일 오후 3시 회의. 모레에는 출장. 오전 8시 알람해줘',
+    '내일 오후 4시 약속. 20분 전에 알람해줘',
+    '오후 4시 회의. 오후 5시 알람해줘. 오후 8시 알람해줘',
+    '오후 4시 회의. 80분에 알람해줘',
+    '오후 5시, 오후 7시 알려줘',
+  ]) assert.equal(parseSchedule('context', input, base(), { child: true }).ok, false, input);
+  const ordinary = parseSchedule('ordinary', '오후 6시 20분에 정리 알람', base(), { child: true });
+  assert.ok(ordinary.ok);
+  assert.equal(ordinary.draft.localDateTime, '2026-10-16 18:20');
+}));
+
+test('a passed alarm minute cannot eliminate a still-upcoming morning event', () => inZone('Asia/Seoul', () => {
+  const input = '6시 반에 미팅 잡혔어. 20분에 알람해줘.';
+  const at = (hour: number, minute: number) => new Date(2026, 9, 16, hour, minute).getTime();
+  const preview = (text: string, now: number) => parseSchedule('context', text, now, { child: true });
+  const beforeAlarm = preview(input, at(6, 19));
+  assert.ok(!beforeAlarm.ok && beforeAlarm.clarification);
+  assert.deepEqual(beforeAlarm.clarification.choices.map(choice => choice.label), ['오전 6:20', '오후 6:20']);
+  for (const minute of [20, 25]) {
+    const afterAlarm = preview(input, at(6, minute));
+    assert.ok(!afterAlarm.ok && afterAlarm.clarification);
+    assert.match(afterAlarm.message, /오전 6:20.*이미 지났.*오후/);
+    assert.deepEqual(afterAlarm.clarification.choices.map(choice => choice.label), ['오후 6:20']);
+    const chosen = preview(afterAlarm.clarification.choices[0].input, at(6, minute));
+    assert.ok(chosen.ok);
+    assert.equal(chosen.draft.localDateTime, '2026-10-16 18:20');
+  }
+  const explicitMorning = preview(`오전 ${input}`, at(6, 25));
+  assert.ok(!explicitMorning.ok);
+  assert.match(explicitMorning.message, /이미 지난/);
+  assert.equal(explicitMorning.clarification, undefined);
+  const afterBothAlarms = preview(input, at(18, 25));
+  assert.ok(!afterBothAlarms.ok);
+  assert.match(afterBothAlarms.message, /이미 지난/);
+  assert.equal(afterBothAlarms.clarification, undefined);
+}));
+
+test('refusing an alarm cannot become a registration or an AI fallback', () => inZone('Asia/Seoul', () => {
+  const preview = (text: string) => parseSchedule('negative', text, base(), { child: true });
+  for (const input of [
+    '오후 5시 알람 하지 마',
+    '내일 오후 6시에 미팅 잡혔어. 오후 5시 알람 하지 마',
+    '내일 오후 6시에 미팅 잡혔어. 오후 5시 알람하지말아줘',
+    '내일 오후 6시에 미팅 잡혔어. 오후 5시에 알림 보내지 마',
+    '주말 오후 5시에는 알람 설정하지 마세요',
+    '내일 오후 5시에는 알려 주지 말아 주세요',
+  ]) {
+    const result = preview(input);
+    assert.ok(!result.ok, input);
+    assert.match(result.message, /알림을 등록하지 않았어요/);
+    assert.equal(result.clarification, undefined);
+    assert.equal(result.unrecognized, undefined);
+  }
+  const reminder = preview('내일 오후 5시에 창문 닫지 말라고 알려줘');
+  assert.ok(reminder.ok);
+  assert.equal(reminder.draft.content, '창문 닫지 말라고');
+}));
+
+test('natural weekday and weekend requests retain their own recurrence days', () => inZone('Asia/Seoul', () => {
+  for (const [input, days, first] of [
+    ['매주 주중에만 오전 7시 운동 알람', [1, 2, 3, 4, 5], '2026-10-19 07:00'],
+    ['매주 주말 오전 10시 장보기 일정 추가해 줘', [0, 6], '2026-10-17 10:00'],
+    ['주말에만, 오전 10시 장보기 알려줘', [0, 6], '2026-10-17 10:00'],
+    ['평일에는 저녁 약을 먹어야 해. 오후 7시에 알려줘', [1, 2, 3, 4, 5], '2026-10-16 19:00'],
+    ['매주 월요일, 수요일과 금요일 오후 7시 운동 리마인더', [1, 3, 5], '2026-10-16 19:00'],
+  ] as const) {
+    assert.equal(routeRequest(input, true), 'calendar');
+    const preview = parseSchedule('repeat', input, base(), { child: true });
+    assert.ok(preview.ok, `${input}: ${preview.message}`);
+    assert.deepEqual(preview.draft.recurrence && 'days' in preview.draft.recurrence && preview.draft.recurrence.days, days);
+    assert.equal(preview.draft.localDateTime, first);
+  }
+  refused('매일 주말에만 오전 9시 약 알람', /반복 규칙은 하나만/);
+  refused('주말 빼고 오전 9시 약 알람', /반복할 요일/);
+}));
+
 test('N일 and N월 N일 dates resolve to this month/year, rolling N일 forward once the day has passed', () => inZone('Asia/Seoul', () => {
   const swim = ok('28일 오전 9시 수영장 등록 알람');
   assert.equal(swim.localDateTime, '2026-10-28 09:00'); assert.equal(swim.content, '수영장 등록'); assert.equal(swim.kind, 'alarm');

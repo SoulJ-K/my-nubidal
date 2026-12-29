@@ -173,6 +173,8 @@ Electron으로 데스크톱 창과 운영체제 기능을 연결하고, TypeScri
 
 **주요 구현:** [응답 검증](../src/assistant/on-device-interpretation.ts), [Mac 연결](../src/main/apple-interpretation.ts), [모델](../scripts/apple-interpretation.swift)
 
+배경과 알림 요청을 나눠 읽을 때, 기기 내 AI는 원문에 있는 마지막 요청 부분을 그대로 선택한다. [시각 해석](../src/assistant/time-parser.ts)이 실제 날짜·시각·반복 요일을 정하고 확인 카드에 표시한다. 등록은 같은 확인 버튼을 거친다.
+
 **관련 검사:** [AI 검증](../tests/on-device-interpretation.test.ts)
 
 ### iCloud·Google 캘린더 추가·복구

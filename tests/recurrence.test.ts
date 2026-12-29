@@ -12,13 +12,13 @@ function inZone<T>(zone: string, work: () => T): T {
 const saturday9 = () => new Date(2026, 8, 26, 9).getTime();
 
 test('repeat prefixes: 매일/평일/주말/매주 요일 are recognized, other repeats and mixed rules are refused', () => {
-  assert.deepEqual(takeRecurrencePrefix('매일 오전 9시 약 알람'), { days: [0, 1, 2, 3, 4, 5, 6], rest: '오전 9시 약 알람' });
-  assert.deepEqual(takeRecurrencePrefix('평일 18:30 퇴실체크 리마인더'), { days: [1, 2, 3, 4, 5], rest: '18:30 퇴실체크 리마인더' });
-  assert.deepEqual(takeRecurrencePrefix('주말마다 10시 청소 리마인더'), { days: [0, 6], rest: '10시 청소 리마인더' });
-  assert.deepEqual(takeRecurrencePrefix('주중 오후 1:15 점심 알람'), { days: [1, 2, 3, 4, 5], rest: '오후 1:15 점심 알람' });
-  assert.deepEqual(takeRecurrencePrefix('매주 월수금 7시 운동 리마인더'), { days: [1, 3, 5], rest: '7시 운동 리마인더' });
-  assert.deepEqual(takeRecurrencePrefix('매주 월요일, 수요일과 금요일 7시 운동 리마인더'), { days: [1, 3, 5], rest: '7시 운동 리마인더' });
-  assert.deepEqual(takeRecurrencePrefix('운동 리마인더 매주 일요일 7시'), { days: [0], rest: '운동 리마인더 7시' });
+  assert.deepEqual(takeRecurrencePrefix('매일 오전 9시 약 알람'), { days: [0, 1, 2, 3, 4, 5, 6], rest: '오전 9시 약 알람', phrase: '매일' });
+  assert.deepEqual(takeRecurrencePrefix('평일 18:30 퇴실체크 리마인더'), { days: [1, 2, 3, 4, 5], rest: '18:30 퇴실체크 리마인더', phrase: '평일' });
+  assert.deepEqual(takeRecurrencePrefix('주말마다 10시 청소 리마인더'), { days: [0, 6], rest: '10시 청소 리마인더', phrase: '주말마다' });
+  assert.deepEqual(takeRecurrencePrefix('주중 오후 1:15 점심 알람'), { days: [1, 2, 3, 4, 5], rest: '오후 1:15 점심 알람', phrase: '주중' });
+  assert.deepEqual(takeRecurrencePrefix('매주 월수금 7시 운동 리마인더'), { days: [1, 3, 5], rest: '7시 운동 리마인더', phrase: '매주 월수금' });
+  assert.deepEqual(takeRecurrencePrefix('매주 월요일, 수요일과 금요일 7시 운동 리마인더'), { days: [1, 3, 5], rest: '7시 운동 리마인더', phrase: '매주 월요일, 수요일과 금요일' });
+  assert.deepEqual(takeRecurrencePrefix('운동 리마인더 매주 일요일 7시'), { days: [0], rest: '운동 리마인더 7시', phrase: '매주 일요일' });
   assert.equal(takeRecurrencePrefix('내일 오전 9시 약 알람'), null);
   for (const input of ['매월 1일 9시 알람', '반복 9시 알람', '매주 9시 알람', '매일 매주 월 9시 알람', '3일마다 9시 알람'])
     assert.ok('error' in (takeRecurrencePrefix(input) ?? {}), input);

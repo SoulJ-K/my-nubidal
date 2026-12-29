@@ -110,6 +110,25 @@ test('safe normalization preserves date, amount and unit and removes invented �
   ] as const) assert.equal(validateAIProposal(input, ok(kind, normalized)), null, input);
 });
 
+test('a contextual proposal must copy the request, including its time and qualifiers, from the original', () => {
+  const input = '오늘은 외근이고 내일 오전 8시에 서류 챙기라고 알려줘';
+  const result = (source: string, normalized: string) =>
+    validateAIProposal(source, { status: 'ok', kind: 'contextual-schedule', normalized, ask: '' });
+  const proposal = result(input, '내일 오전 8시에 서류 챙기라고 알려줘');
+  assert.ok(proposal?.kind === 'schedule');
+  assert.deepEqual(validateAIProposal(input, ok('schedule', '내일 오전 8시에 서류 챙기라고 알려줘')), proposal);
+  const preview = parseSchedule('context', proposal.text, now, { child: true });
+  assert.ok(preview.ok);
+  assert.equal(preview.draft.localDateTime, '2026-11-22 08:00');
+  assert.equal(preview.draft.content, '서류 챙기라고');
+  assert.equal(result(input, '내일 오후 8시에 서류 챙기라고 알려줘'), null);
+  assert.equal(result(input, '내일 오전 8시에 우산 챙기라고 알려줘'), null);
+  assert.equal(result(input, '오전 8시에 서류 챙기라고 알려줘'), null);
+  assert.equal(result('내일 7시에 약 8시에 병원 알려줘', '8시에 병원 알려줘'), null);
+  assert.equal(result('주말 빼고 운동해야 해. 오전 9시에 알려줘', '오전 9시에 알려줘'), null);
+  assert.equal(result('오늘 오후 8시 알람. 내일 오전 9시에 알려줘', '내일 오전 9시에 알려줘'), null);
+});
+
 test('unavailable, filtered, thrown errors and a timed-out reply preserve the existing rule result', async () => {
   const events: string[] = [];
   for (const status of ['unavailable', 'filtered', 'error', 'late'] as const) {
@@ -200,6 +219,9 @@ test('prompt handlers keep AI schedule and timer drafts out of storage until con
     available: async () => true,
     interpret: async text => {
       modelCalls++;
+      if (text.startsWith('오늘은 외근이고')) return {
+        status: 'ok', kind: 'contextual-schedule', normalized: '내일 오전 8시에 서류 챙기라고 알려줘', ask: '',
+      };
       return text.startsWith('라면') ? ok('timer', '라면 3분 타이머') : ok('schedule', '내일 오후 3시 책 반납 리마인더');
     },
   }, () => enabled, () => {});
@@ -290,4 +312,18 @@ test('prompt handlers keep AI schedule and timer drafts out of storage until con
   assert.equal(modelCalls, 4);
   await invoke('timer:submit', 'on', 'AI 다시 써');
   assert.equal((await invoke('timer:submit', 'enabled', '라면 3분만 재줘')).preview.aiTimer.title, '라면');
+
+  const count = schedules.records().length;
+  const contextual = await invoke('schedule:preview', 'context', '오늘은 외근이고 내일 오전 8시에 서류 챙기라고 알려줘');
+  assert.match(contextual.understoodText, /내일 오전 8시/);
+  assert.equal(contextual.draft.localDateTime, '2026-11-22 08:00');
+  assert.equal(schedules.records().length, count);
+  assert.equal((await invoke('schedule:confirm', 'context', false)).ok, true);
+  assert.equal(schedules.records().length, count + 1);
+
+  const weekdays = await invoke('schedule:preview', 'weekdays', '매주 주중에만 오전 7시 운동 알람');
+  assert.deepEqual(weekdays.draft.recurrence.days, [1, 2, 3, 4, 5]);
+  assert.equal(schedules.recurrences().length, 0);
+  assert.equal((await invoke('schedule:confirm', 'weekdays', false)).ok, true);
+  assert.equal(schedules.recurrences()[0]?.label, '평일');
 });

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import type { AIProvider, AIProviderReply } from '../assistant/on-device-interpretation';
 
-const kinds = new Set(['schedule', 'timer', 'edit', 'unsupported', 'chat', 'unclear']);
+const kinds = new Set(['schedule', 'contextual-schedule', 'timer', 'edit', 'unsupported', 'chat', 'unclear']);
 
 export function appleInterpretation(resources?: string): AIProvider {
   const executable = resources ? path.join(resources, '../Helpers/JarvisInterpretation') :

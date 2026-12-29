@@ -89,6 +89,12 @@ app.whenReady().then(async()=>{
  assert.equal(tasks.records().length, countBefore + 1);
  adult = true;
  preparation = new PreparationService(tasks, () => schedules.views(), () => adult, () => now);
+ assert.match(await say('주중 일정 추가해줘'), /몇 시인가요/);
+ assert.equal(schedules.records().length, 0);
+ await say('매주 주말 오전 10시 장보기 일정 추가해줘');
+ assert.match(await run('document.querySelector("#schedule-summary").textContent'), /↻ 주말 10:00/);
+ assert.equal(schedules.records().length, 0);
+ await click('#schedule-edit');
  await say('내일 검토 자료 추가해줘'); await click('#task-save');
  await say('내일 할 일');
  const press = async (label:string) => {

@@ -287,7 +287,7 @@ export async function createPromptWindows(service: TimerService, showNotices = t
         message: '시간과 내용을 확인한 뒤 등록해 주세요. 아직 시작하지 않았어요.' };
     }
     const reply = previewSchedule(key, proposal.text, false);
-    if (reply.ok ? !reply.filledTime : reply.clarification)
+    if (reply.ok ? !reply.filledTime : reply.clarification || reply.shortMonthDay !== undefined)
       return { ...reply, understoodText: proposal.text };
     schedules.discard();
     schedules.forgetQuestion();
